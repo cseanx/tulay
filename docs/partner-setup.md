@@ -82,7 +82,23 @@ The passkey gates the platform release; the smart account still signs the TulayB
 npm run check:escrow
 ```
 
-It passes and creates an unfunded escrow. Funding needs testnet USDC in the platform account. Ask Trustless Work only this follow-up:
+The full live flow has been exercised:
+
+| Step | Transaction |
+|---|---|
+| Fund 15 USDC | [tx `11bff290…9aad4e`](https://stellar.expert/explorer/testnet/tx/11bff29011044d6f3939eb3f4aeff5e932d42724afc6830ecc28839ffb9aad4e) |
+| Approve milestone 1 | [tx `1d899226…0aba1c`](https://stellar.expert/explorer/testnet/tx/1d8992266f257b482c4bf1fb5de875c7e20e482880b5993d7d1d5653040aba1c) |
+| Release milestone 1 | [tx `ca889cb2…238a12`](https://stellar.expert/explorer/testnet/tx/ca889cb2610cbdc243c88f68ad3a8ba5467ae096821abf6d7391bc93b1238a12) |
+
+The recipient received **9.97 USDC** after the 0.3% fee; **5 USDC remains** in the escrow for milestone 2.
+
+Run the full flow with:
+
+```bash
+npm run check:fund-release
+```
+
+Ask Trustless Work only this follow-up:
 
 > V2 beta rejects a `C...` smart account in `roles.approvers`/`releaseSigners`. Is a future V2 release expected to support contract-account roles, or should integrators keep a `G...` release signer with a passkey/relayer gate?
 

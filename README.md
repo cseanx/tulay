@@ -33,7 +33,7 @@ Built by **RA!N Studio / Systems** for **Stellar Build Your Bridge 2026** — Pa
 |---|---|
 | `TulayBridge` Soroban contract | **Deployed on testnet**, initialized with Reflector’s CEX USDC feed. 8/8 host tests pass; a real receipt is recorded. |
 | Next.js demo app | Working in **demo mode**: sender escrow, milestone release, receipt, QR quote, prefunded cash-out. |
-| Trustless Work V2 | **V2 key validated; live multi-release escrow deployed.** Funding pending testnet USDC. |
+| Trustless Work V2 | **V2 key validated; live escrow funded; milestone 1 released.** Recipient paid 9.97 USDC; 5 USDC remains for milestone 2. |
 | Gaian v2 | Sandbox keys and tenant user created. **PH KYC and prefund billing are pending.** |
 | Fystack | Adapter wired for HMAC and Ed25519. **Ed25519 keypair generated; Fystack dashboard key/workspace and the Stellar probe are pending.** |
 | OpenZeppelin Smart Account Kit | Browser wallet creation wired with the public testnet relayer proxy. |
@@ -53,11 +53,16 @@ The app defaults to deterministic, clearly labeled **demo mode**. Nothing in the
 | Init transaction | [`6671fa03…e634f86`](https://stellar.expert/explorer/testnet/tx/6671fa035e4da61528820b2d97a4b0c132f87d04d4fea52fb850cc2a3e634f86) |
 | First live receipt | [`ac966900…ea46e2`](https://stellar.expert/explorer/testnet/tx/ac966900cd7138057ecf5c39f7aa2a4291e6cae5d9870cc568b799a9a3ea46e2) |
 | Receipt price | `1.00049036995962` USDC/USD at 14 decimals, oracle timestamp `1796731200` |
-| Live V2 escrow (deploy check) | [`CDPVIUQ2ITGW36SU6HPQHMEO7KWFEWKS6MIBHLUUDAPJRQEQHAPSUCNN`](https://stellar.expert/explorer/testnet/contract/CDPVIUQ2ITGW36SU6HPQHMEO7KWFEWKS6MIBHLUUDAPJRQEQHAPSUCNN) · [tx `465fd757…50049b`](https://stellar.expert/explorer/testnet/tx/465fd7572bb3a249d2e5af15e38d75d81a6b16b3b9c22a77a3c7d2d63d50049b) |
+| Live V2 escrow | [`CDPVIUQ2ITGW36SU6HPQHMEO7KWFEWKS6MIBHLUUDAPJRQEQHAPSUCNN`](https://stellar.expert/explorer/testnet/contract/CDPVIUQ2ITGW36SU6HPQHMEO7KWFEWKS6MIBHLUUDAPJRQEQHAPSUCNN) |
+| Fund 15 USDC | [tx `11bff290…9aad4e`](https://stellar.expert/explorer/testnet/tx/11bff29011044d6f3939eb3f4aeff5e932d42724afc6830ecc28839ffb9aad4e) |
+| Approve milestone 1 | [tx `1d899226…0aba1c`](https://stellar.expert/explorer/testnet/tx/1d8992266f257b482c4bf1fb5de875c7e20e482880b5993d7d1d5653040aba1c) |
+| Release milestone 1 | [tx `ca889cb2…238a12`](https://stellar.expert/explorer/testnet/tx/ca889cb2610cbdc243c88f68ad3a8ba5467ae096821abf6d7391bc93b1238a12) |
+| Recipient received | **9.97 USDC** (10 USDC minus the 0.3% fee) |
+| Escrow remaining | **5 USDC** (milestone 2) |
 
 The live receipt uses escrow ID `live-check-2026-12-08-01`, sender `GBZX…AIXNYVK`, recipient `GDKAJ…X5TGP`, 10 USDC and rail `QRPH`.
 
-The live V2 escrow deploy check used the platform `G...` as approver/releaseSigner, the funded `GC5V…W26V` recipient with a USDC trustline, a distinct admin, and a distinct dispute resolver. It is deployed but unfunded.
+The live V2 escrow used the platform `G...` as approver/releaseSigner, the funded `GC5V…W26V` recipient with a USDC trustline, a distinct admin, and a distinct dispute resolver. `npm run check:fund-release` funds 15 USDC, approves milestone 1, and releases it. The remaining 5 USDC is still locked for milestone 2.
 
 ---
 

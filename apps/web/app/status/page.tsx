@@ -24,7 +24,7 @@ const INTEGRATIONS = [
     name: "Trustless Work",
     state: integrationState.trustlessWork,
     detail: "V2 beta escrow · beta.api.trustlesswork.com",
-    note: "V2 key validated and a live escrow deployed. V2 only accepts G... approvers/releaseSigners; the app uses the platform G... with a passkey-gated release.",
+    note: "V2 key validated. Live escrow funded, milestone 1 released, recipient paid 9.97 USDC; 5 USDC remains. V2 only accepts G... roles, so the platform G... signs and the passkey gates the action.",
   },
   {
     key: "gaian",
@@ -65,9 +65,9 @@ const GATES = [
     label: "Critical",
   },
   {
-    title: "Live escrow deploy",
+    title: "Live escrow flow",
     detail:
-      "V2 key validated and a live escrow deployed. V2 rejects C... approvers/releaseSigners, so the platform G... signs and the passkey gates the action. Funding needs testnet USDC and a recipient trustline.",
+      "V2 key validated. 15 USDC funded, milestone 1 approved and released, recipient paid 9.97 USDC after the 0.3% fee; 5 USDC remains. V2 rejects C... roles, so the platform G... signs and the passkey gates the action.",
     tone: "success" as const,
     label: "Done",
   },
