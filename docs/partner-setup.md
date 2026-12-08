@@ -133,27 +133,42 @@ npm run bootstrap:gaian
 
 It will:
 
-- create a tenant user,
-- print `GAIAN_USER_ID=...`,
+- reuse `GAIAN_USER_ID` when present, or create one user,
 - show the per-market KYC status,
 - try to read the prefund balance,
-- print a hosted KYC link.
+- print a hosted KYC link only if PH is not already approved.
 
-Copy the printed line into `.env.local`:
+Copy the printed user ID into `.env.local` if it created a new one:
 
 ```bash
 GAIAN_USER_ID=the_printed_id
 ```
 
-Open the KYC link, complete the Philippines profile, then re-run `npm run bootstrap:gaian` and check that `PH` is no longer `NOT_STARTED`.
+**Current sandbox status:** PH KYC is **APPROVED** across all markets. No new KYC link is needed.
 
 ### Enable prefund
 
-Gaian’s prefund order endpoint requires the tenant to be on the **prefund billing model**. It is not self-serve. Ask your Gaian account manager:
+Gaian’s prefund order endpoint requires the tenant to be on the **prefund billing model**. It is not self-serve and there is no toggle in the Client Admin portal. Gaian must enable it on the tenant.
 
-> Please enable prefund billing for our sandbox tenant so we can use `POST /api/v2/quote/prefund` and `POST /api/v2/orders/prefund`. We are building a USDC-to-PHP QR Ph demo on Stellar testnet, with Gaian as the fiat payout rail.
+Contact Gaian:
 
-Once enabled, `getOrganizationBalance` will return a balance and the live quote/order flow can run.
+- **Email:** `tech@gaian.network`, `info@gaian.network`
+- **Telegram:** `@faynguyen071`
+- **Hackathon partner channel:** ask the Gaian contact there as well; that is usually fastest during the event.
+
+Send this:
+
+> **Subject:** Enable prefund billing — Tuláy sandbox tenant
+>
+> Hi Gaian team,
+>
+> Please enable prefund billing on our sandbox tenant for Tuláy (Stellar Build Your Bridge 2026, Fystack & Gaian track). Our `GAIAN_USER_ID` is `<the user id>` and PH KYC is **APPROVED**.
+>
+> We need `POST /api/v2/quote/prefund`, `POST /api/v2/orders/prefund`, and `GET /api/v2/organization/me/balance` for a USDC-to-PHP QR Ph remittance demo. The balance endpoint currently returns `organization isn't prefund type`.
+>
+> Please also confirm how the sandbox prefund balance is funded and whether any agreement or KYB step is required.
+
+Once enabled, `getOrganizationBalance` will return a balance and the live quote/order flow can run. Run `npm run bootstrap:gaian` again to confirm; it now prints the exact request if prefund is still off.
 
 > **Why prefund?** Gaian v2 does not list Stellar in its `chainId` set. The prefund flow is the intended bridge: Gaian pays PHP from the tenant balance, and the Stellar escrow release reconciles against that balance.
 
@@ -291,7 +306,7 @@ To test a live smart account, set both demo flags to `0` **and** add at least on
 ## 6. The shortest path to a live demo
 
 1. Trustless Work key → `npm run check:trustless`.
-2. Gaian key pair → `npm run bootstrap:gaian` → add `GAIAN_USER_ID` → complete KYC → ask for prefund.
+2. Gaian key pair → `npm run bootstrap:gaian` → add `GAIAN_USER_ID` → PH KYC is approved → ask Gaian to enable prefund.
 3. Fystack key pair → `npm run probe:fystack` → record the result.
 4. Add a funded platform signer secret for Trustless Work submissions (testnet only). The deployed contract already uses the funded `tulay-deployer` identity. To put its secret in `.env.local` without printing it:
 

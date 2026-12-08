@@ -42,34 +42,65 @@ if (userId) {
   console.log("");
 }
 
+let phStatus = "UNKNOWN";
+
 try {
   const markets = await client.getMarkets({ userId });
+  phStatus = markets.data?.markets?.PH?.status ?? "UNKNOWN";
   console.log("Market status:");
   console.log(JSON.stringify(markets.data?.markets ?? markets.data, null, 2));
 } catch (error) {
   console.error("Could not read market status:", error);
 }
 
+let prefundEnabled = false;
+
 try {
   const balance = await client.getOrganizationBalance();
+  prefundEnabled = true;
   console.log("Prefund balance:");
   console.log(JSON.stringify(balance.data, null, 2));
 } catch (error) {
+  console.log("");
+  console.log("Prefund: NOT ENABLED");
   console.log(
-    "Prefund balance is not available yet. Ask Gaian to enable the prefund billing model on this tenant.",
+    "Gaian must enable the prefund billing model on this sandbox tenant. It is not a self-serve toggle.",
   );
-  console.log(String(error));
+  console.log("");
+  console.log("Send this to Gaian:");
+  console.log("  Email: tech@gaian.network, info@gaian.network");
+  console.log("  Telegram: @faynguyen071");
+  console.log("  Subject: Enable prefund billing — Tuláy sandbox tenant");
+  console.log("");
+  console.log(
+    `  Hi Gaian team, please enable prefund billing on our sandbox tenant for Tuláy (Stellar Build Your Bridge 2026). GAIAN_USER_ID=${userId}; PH KYC is ${phStatus}. We need quotePrefund, orders/prefund and organization balance for a USDC-to-PHP QR Ph remittance demo. The current balance endpoint returns "organization isn't prefund type". Thank you.`,
+  );
+  console.log("");
 }
 
-try {
-  const kyc = await client.generateKycLink({
-    userId,
-    callbackUrl: "http://localhost:3000/status",
-  });
+if (phStatus === "APPROVED" || phStatus === "PENDING") {
+  console.log(`PH KYC status: ${phStatus}. No new KYC link is needed.`);
+} else {
+  try {
+    const kyc = await client.generateKycLink({
+      userId,
+      callbackUrl: "http://localhost:3000/status",
+    });
 
-  console.log("");
-  console.log("Open this KYC link, complete the Philippines profile, then re-run:");
-  console.log(kyc.data?.url ?? "(Gaian did not return a KYC URL)");
-} catch (error) {
-  console.error("Could not generate a KYC link:", error);
+    console.log("");
+    console.log("Open this KYC link, complete the Philippines profile, then re-run:");
+    console.log(kyc.data?.url ?? "(Gaian did not return a KYC URL)");
+  } catch (error) {
+    if (error?.code === "CONFLICT") {
+      console.log("KYC was already submitted. No new KYC link is needed.");
+    } else {
+      console.error("Could not generate a KYC link:", error);
+    }
+  }
+}
+
+if (prefundEnabled) {
+  console.log("Gaian prefund is enabled. The live quote/order flow can run.");
+} else {
+  console.log("Blocked only on Gaian prefund enablement.");
 }

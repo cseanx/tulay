@@ -34,7 +34,7 @@ Built by **RA!N Studio / Systems** for **Stellar Build Your Bridge 2026** — Pa
 | `TulayBridge` Soroban contract | **Deployed on testnet**, initialized with Reflector’s CEX USDC feed. 8/8 host tests pass; a real receipt is recorded. |
 | Next.js demo app | Working in **demo mode**: sender escrow, milestone release, receipt, QR quote, prefunded cash-out. |
 | Trustless Work V2 | **V2 key validated; live escrow funded; milestone 1 released.** Recipient paid 9.97 USDC; 5 USDC remains for milestone 2. |
-| Gaian v2 | Sandbox keys and tenant user created. **PH KYC and prefund billing are pending.** |
+| Gaian v2 | Sandbox keys and tenant user created. **PH KYC APPROVED; prefund billing is pending Gaian enablement.** |
 | Fystack | **Sandbox validated. Stellar Testnet MPC wallet with XLM + USDC; a live escrow released 9.97 USDC to it.** |
 | OpenZeppelin Smart Account Kit | Browser wallet creation wired with the public testnet relayer proxy. |
 | Reflector receipt | Read route wired. Needs a deployed bridge contract + oracle ID. |
@@ -322,7 +322,8 @@ Tests cover fresh, stale, future, duplicate, below-minimum, zero, unauthorized a
 - [ ] Register for the hackathon. The public Rise In page says submissions close **December 20**; the rebuilt PDF says “Dec 21, 10:59 AM PHT”. Treat **December 20** as the hard deadline.
 - [x] Validate the Trustless Work V2 key and deploy a live multi-release escrow. `npm run check:escrow` passes. Funding still needs testnet USDC.
 - [ ] Fund the live escrow only after the recipient’s USDC trustline and the platform USDC balance are confirmed.
-- [ ] Run Gaian `createUser()` once, store `GAIAN_USER_ID`, and confirm **prefund billing** on the sandbox tenant.
+- [x] Run Gaian `createUser()` once and store `GAIAN_USER_ID`. PH KYC is **APPROVED**.
+- [ ] Get Gaian to enable **prefund billing** on the sandbox tenant. Contact `tech@gaian.network`, `info@gaian.network` or `@faynguyen071`; there is no self-serve toggle.
 - [x] Run the **Fystack Stellar probe**. Sandbox wallet `GCUN…` has XLM + USDC; a live escrow released 9.97 USDC to it.
 - [ ] Confirm the [3-tool ecosystem bonus](https://www.risein.com/programs/build-your-bridge-hackathon) rules: does OpenZeppelin Smart Account Kit qualify, or only Passkey Kit? We chose Smart Account Kit.
 - [ ] Lock the FX reference: Reflector FX PHP (if listed) or the Gaian quote rate.
@@ -334,7 +335,7 @@ Tests cover fresh, stale, future, duplicate, below-minimum, zero, unauthorized a
 ## Track positioning
 
 - **Main Build Your Bridge track** — Payments & Remittances category. The angle: most remittance demos stop at the send; Tuláy shows the full lifecycle through milestone escrow to the recipient’s local QR wallet.
-- **Stellar Payments with Fystack & Gaian track** — the stack uses both partner APIs, with Gaian’s prefunded QR Ph rail and a Fystack MPC treasury.
+- **Stellar Payments with Fystack & Gaian track** — the stack uses both partner APIs, with Gaian’s prefunded QR Ph rail and a Fystack MPC settlement wallet that holds Stellar USDC.
 - **3-tool ecosystem bonus** — the PDF names this bonus and Passkey Kit. We chose Smart Account Kit; confirm the exact rules with the organizers before putting the bonus in the README or pitch.
 
 The prize pool is small ($1,500 total across both tracks). Treat this as a portfolio and learning sprint, not a bet-the-month deadline.
