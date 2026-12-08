@@ -41,11 +41,11 @@ const INTEGRATIONS = [
     note: "The SDK exposes EVM/BTC/SOL/TRON address types. Stellar support is a Day 1 probe, not an assumption.",
   },
   {
-    key: "passkey",
-    name: "Passkey Kit",
-    state: integrationState.passkey,
-    detail: "C... smart wallet · OpenZeppelin Relayer",
-    note: "The relayer API key stays server-side. The browser only runs the WebAuthn ceremony and signs the deploy XDR.",
+    key: "smartAccount",
+    name: "OpenZeppelin Smart Account Kit",
+    state: integrationState.smartAccount,
+    detail: "C... smart account · relayer proxy",
+    note: "The public relayer proxy sponsors fees; the browser runs the WebAuthn ceremony. No relayer secret is exposed.",
   },
   {
     key: "reflector",
@@ -86,10 +86,10 @@ const GATES = [
     label: "Probe",
   },
   {
-    title: "Passkey Kit vs Smart Account Kit",
+    title: "3-tool ecosystem bonus",
     detail:
-      "The PDFs mention a 3-tool ecosystem bonus that names Passkey Kit. Confirm with the organizers whether OpenZeppelin Smart Account Kit also qualifies before switching.",
-    tone: "info" as const,
+      "We chose OpenZeppelin Smart Account Kit. The PDF’s bonus names Passkey Kit, so confirm with the organizers that Smart Account Kit counts before claiming the bonus.",
+    tone: "warning" as const,
     label: "Confirm",
   },
   {

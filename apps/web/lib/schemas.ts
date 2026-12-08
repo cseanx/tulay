@@ -27,10 +27,6 @@ export const settleQrSchema = quoteSchema.extend({
   waitForCompletion: z.boolean().optional(),
 });
 
-export const walletSchema = z.object({
-  signedTx: z.string().min(20).max(100_000),
-});
-
 export const releaseSchema = z.object({
   contractId: stellarAddress,
   milestoneIndex: z.number().int().min(0).max(49),

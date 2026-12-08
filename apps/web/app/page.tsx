@@ -17,7 +17,7 @@ import { Badge, Card, Divider, StatusDot } from "@/components/ui";
 
 const STACK = [
   "Stellar",
-  "Passkey Kit",
+  "OpenZeppelin Smart Accounts",
   "Trustless Work",
   "Reflector",
   "Fystack",
@@ -45,7 +45,7 @@ const USE_CASES = [
 const ARCHITECTURE = [
   {
     step: "01",
-    title: "Passkey smart wallet",
+    title: "Smart account",
     detail: "The sender’s C... account is controlled by Face ID / Touch ID. No seed phrase to phish.",
     icon: Fingerprint,
   },
@@ -182,7 +182,7 @@ export default function Home() {
             {
               number: "01",
               title: "Lock with Face ID",
-              body: "The sender’s Passkey Kit C... wallet signs the escrow lock. The biometric prompt is bound to that exact Soroban authorization — not a reusable login session.",
+              body: "The sender’s Smart Account Kit C... wallet signs the escrow lock. The biometric prompt is bound to that exact Soroban authorization — not a reusable login session.",
               icon: Fingerprint,
               tone: "text-primary",
             },
@@ -311,7 +311,7 @@ export default function Home() {
             <div className="mt-5 flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
               {[
                 "Face ID",
-                "C... smart wallet",
+                "Smart account",
                 "TulayBridge receipt",
                 "Trustless Work escrow",
                 "Fystack treasury",

@@ -27,9 +27,7 @@ import { cn } from "@/lib/utils";
 type WalletState = "disconnected" | "connecting" | "connected";
 type BiometricState = "idle" | "checking" | "ok";
 
-const isDemo =
-  process.env.NEXT_PUBLIC_TULAY_DEMO !== "0" ||
-  !process.env.NEXT_PUBLIC_PASSKEY_WALLET_WASM_HASH;
+const isDemo = process.env.NEXT_PUBLIC_TULAY_DEMO !== "0";
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -81,15 +79,15 @@ export function SenderConsole() {
     try {
       const session =
         mode === "create"
-          ? await (await import("@/lib/passkey-client")).createPasskeyWallet()
-          : await (await import("@/lib/passkey-client")).connectPasskeyWallet();
+          ? await (await import("@/lib/passkey-client")).createSmartAccountWallet()
+          : await (await import("@/lib/passkey-client")).connectSmartAccountWallet();
 
       setSender(session.contractId);
       setWalletState("connected");
     } catch (error) {
       setWalletState("disconnected");
       setWalletError(
-        error instanceof Error ? error.message : "Passkey wallet connection failed.",
+        error instanceof Error ? error.message : "Smart account connection failed.",
       );
     }
   }
@@ -142,7 +140,7 @@ export function SenderConsole() {
             engagementId: `tulay-${Date.now()}`,
             title,
             description:
-              "Passkey-authorized USDC milestone remittance with QR Ph cash-out.",
+              "Smart-account-authorized USDC milestone remittance with QR Ph cash-out.",
             senderContractId: sender,
             recipientAddress,
             milestones,
@@ -207,7 +205,7 @@ export function SenderConsole() {
 
           if (payload.requiresSignature) {
             setReleaseNotice(
-              "Trustless Work built the release XDR. Sign it with the passkey wallet, then submit it through the send-transaction endpoint.",
+              "Trustless Work built the release XDR. Sign it with the smart account, then submit it through the send-transaction endpoint.",
             );
             return;
           }
@@ -271,19 +269,19 @@ export function SenderConsole() {
             Lock a remittance with Face ID.
           </h1>
           <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
-            Connect a passkey smart wallet, split the amount into milestones,
+            Connect a smart account, split the amount into milestones,
             and authorize the escrow with a biometric prompt. The sender keeps
             control of every tranche.
           </p>
         </div>
         <div className="rounded-2xl border border-border bg-card/70 p-4 text-xs text-muted-foreground">
           <p className="font-semibold text-foreground">
-            {isDemo ? "Demo wallet" : "Live passkey wallet"}
+            {isDemo ? "Demo wallet" : "Live smart account"}
           </p>
           <p className="mt-1">
             {isDemo
               ? "Simulated Face ID and fixtures. No funds move."
-              : "The relayer submits the smart-wallet transaction; the browser holds the passkey."}
+              : "The relayer proxy sponsors fees; the browser holds the passkey."}
           </p>
         </div>
       </div>
@@ -293,7 +291,7 @@ export function SenderConsole() {
         steps={[
           {
             label: "Wallet",
-            detail: "Passkey C... account",
+            detail: "Smart account C...",
             status: sender ? "done" : "current",
           },
           {
@@ -340,7 +338,7 @@ export function SenderConsole() {
                       {shortAddress(sender, 8)}
                     </p>
                     <p className="mt-1 text-[11px] text-muted-foreground">
-                      C... contract account · Passkey Kit
+                      C... contract account · Smart Account Kit
                     </p>
                   </div>
                   <Badge tone="success">
@@ -357,7 +355,7 @@ export function SenderConsole() {
                     <p className="mt-1 text-xs text-muted-foreground">
                       {isDemo
                         ? "Use the demo wallet to run the full flow."
-                        : "Create a new passkey wallet or reconnect an existing one."}
+                        : "Create a new smart account or reconnect an existing one."}
                     </p>
                   </div>
                   <div className="flex gap-2">
@@ -387,7 +385,7 @@ export function SenderConsole() {
                           disabled={walletState === "connecting"}
                         >
                           <Fingerprint className="h-4 w-4" />
-                          Create passkey
+                          Create smart account
                         </Button>
                       </>
                     )}

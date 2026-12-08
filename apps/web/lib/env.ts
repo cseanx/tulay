@@ -15,11 +15,17 @@ const gaianApiSecret = read("GAIAN_API_SECRET");
 const gaianUserId = read("GAIAN_USER_ID");
 const fystackApiKey = read("FYSTACK_API_KEY");
 const fystackApiSecret = read("FYSTACK_API_SECRET");
-const relayerUrl = read("OZ_RELAYER_URL");
-const relayerApiKey = read("OZ_RELAYER_API_KEY");
-const walletWasmHash = read(
-  "PASSKEY_WALLET_WASM_HASH",
-  read("NEXT_PUBLIC_PASSKEY_WALLET_WASM_HASH"),
+const smartAccountWasmHash = read(
+  "NEXT_PUBLIC_SMART_ACCOUNT_WASM_HASH",
+  "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1",
+);
+const webauthnVerifierAddress = read(
+  "NEXT_PUBLIC_WEBAUTHN_VERIFIER_ADDRESS",
+  "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+);
+const smartAccountRelayerUrl = read(
+  "NEXT_PUBLIC_SMART_ACCOUNT_RELAYER_URL",
+  "https://smart-account-relayer-proxy.sdf-ecosystem.workers.dev",
 );
 
 const platformSecret = read("STELLAR_PLATFORM_SECRET");
@@ -47,8 +53,14 @@ export const env = {
     network: isTestnet ? "testnet" : "public",
     rpcUrl: read("STELLAR_RPC_URL", "https://soroban-testnet.stellar.org"),
     networkPassphrase: isTestnet ? Networks.TESTNET : Networks.PUBLIC,
-    bridgeContractId: read("TULAY_BRIDGE_CONTRACT_ID"),
-    reflectorOracleContractId: read("REFLECTOR_ORACLE_CONTRACT_ID"),
+    bridgeContractId: read(
+      "TULAY_BRIDGE_CONTRACT_ID",
+      "CCFJEXX6EU2ACDCMCFIMEW47B7XZWXG2CE2V6LZ5I2VOAMLSUAETVVTF",
+    ),
+    reflectorOracleContractId: read(
+      "REFLECTOR_ORACLE_CONTRACT_ID",
+      "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
+    ),
     usdcSac: read(
       "USDC_SAC_TESTNET",
       "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
@@ -82,43 +94,40 @@ export const env = {
     environment: read("FYSTACK_ENV", "sandbox") === "production" ? "production" : "sandbox",
     sandboxFallback: read("FYSTACK_SANDBOX_FALLBACK", "1") === "1",
   },
-  passkey: {
-    relayerUrl,
-    relayerApiKey,
-    walletWasmHash,
-    rpId: read("NEXT_PUBLIC_PASSKEY_RP_ID"),
+  smartAccount: {
+    accountWasmHash: smartAccountWasmHash,
+    webauthnVerifierAddress,
+    relayerUrl: smartAccountRelayerUrl,
+    rpId: read("NEXT_PUBLIC_SMART_ACCOUNT_RP_ID"),
   },
 } as const;
 
 export const integrationState = {
-  trustlessWork:
-    trustlessWorkApiKey && env.stellar.platformAddress
+  trustlessWork: isDemoMode
+    ? ("demo" as const)
+    : trustlessWorkApiKey && env.stellar.platformAddress
       ? ("live" as const)
-      : isDemoMode
-        ? ("demo" as const)
-        : ("unconfigured" as const),
-  gaian:
-    gaianApiKey && gaianApiSecret && gaianUserId
+      : ("unconfigured" as const),
+  gaian: isDemoMode
+    ? ("demo" as const)
+    : gaianApiKey && gaianApiSecret && gaianUserId
       ? ("live" as const)
-      : isDemoMode
-        ? ("demo" as const)
-        : ("unconfigured" as const),
-  fystack:
-    fystackApiKey && fystackApiSecret
+      : ("unconfigured" as const),
+  fystack: isDemoMode
+    ? ("demo" as const)
+    : fystackApiKey && fystackApiSecret
       ? ("live" as const)
-      : isDemoMode
-        ? ("demo" as const)
-        : ("unconfigured" as const),
-  passkey:
-    relayerUrl && relayerApiKey && walletWasmHash
+      : ("unconfigured" as const),
+  smartAccount: isDemoMode
+    ? ("demo" as const)
+    : env.smartAccount.accountWasmHash &&
+        env.smartAccount.webauthnVerifierAddress &&
+        env.smartAccount.relayerUrl
       ? ("live" as const)
-      : isDemoMode
-        ? ("demo" as const)
-        : ("unconfigured" as const),
-  reflector:
-    env.stellar.bridgeContractId && env.stellar.reflectorOracleContractId
+      : ("unconfigured" as const),
+  reflector: isDemoMode
+    ? ("demo" as const)
+    : env.stellar.bridgeContractId && env.stellar.reflectorOracleContractId
       ? ("live" as const)
-      : isDemoMode
-        ? ("demo" as const)
-        : ("unconfigured" as const),
+      : ("unconfigured" as const),
 };

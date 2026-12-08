@@ -6,7 +6,10 @@
     "dev": "next dev --turbopack",
     "build": "next build --turbopack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "bootstrap:gaian": "node --env-file=.env.local scripts/gaian-bootstrap.mjs",
+    "probe:fystack": "node --env-file=.env.local scripts/fystack-probe.mjs",
+    "check:trustless": "node --env-file=.env.local scripts/trustless-work-check.mjs"
   },
   "dependencies": {
     "@fystack/sdk": "^0.2.0",
@@ -17,10 +20,10 @@
     "html5-qrcode": "^2.3.9",
     "lucide-react": "^1.89.0",
     "next": "15.5.29",
-    "passkey-kit": "^0.20.1",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "server-only": "^0.0.1",
+    "smart-account-kit": "^0.11.0",
     "tailwind-merge": "^3.7.3",
     "zod": "^4.6.7"
   },

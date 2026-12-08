@@ -12,22 +12,37 @@ Built by **RA!N Studio / Systems** for **Stellar Build Your Bridge 2026** — Pa
 
 | Layer | State |
 |---|---|
-| `TulayBridge` Soroban contract | Built and tested. 8/8 host tests pass; WASM builds. |
+| `TulayBridge` Soroban contract | **Deployed on testnet**, initialized with Reflector’s CEX USDC feed. 8/8 host tests pass; a real receipt is recorded. |
 | Next.js demo app | Working in **demo mode**: sender escrow, milestone release, receipt, QR quote, prefunded cash-out. |
 | Trustless Work V2 | Adapter wired. Needs a V2 beta key and role confirmation. |
 | Gaian v2 | Adapter wired for the **prefunded** flow. Needs sandbox keys + a KYC-eligible user. |
 | Fystack | Adapter wired. **Stellar support is unconfirmed**; the status page probes for it. |
-| Passkey Kit | Server relayer route wired. Needs the canonical wallet WASM hash and an OpenZeppelin Relayer key. |
+| OpenZeppelin Smart Account Kit | Browser wallet creation wired with the public testnet relayer proxy. |
 | Reflector receipt | Read route wired. Needs a deployed bridge contract + oracle ID. |
 
 The app defaults to deterministic, clearly labeled **demo mode**. Nothing in the demo moves real money.
 
 ---
 
+## Deployed on Stellar testnet
+
+| Item | Value |
+|---|---|
+| `TulayBridge` contract | [`CCFJEXX6EU2ACDCMCFIMEW47B7XZWXG2CE2V6LZ5I2VOAMLSUAETVVTF`](https://stellar.expert/explorer/testnet/contract/CCFJEXX6EU2ACDCMCFIMEW47B7XZWXG2CE2V6LZ5I2VOAMLSUAETVVTF) |
+| Deployer / admin | [`GBZX2IUDXSI4XNN5WKABCJMVZNRLNEFONLMX7YYB5UFMTAUCCAIXNYVK`](https://stellar.expert/explorer/testnet/account/GBZX2IUDXSI4XNN5WKABCJMVZNRLNEFONLMX7YYB5UFMTAUCCAIXNYVK) |
+| Reflector CEX oracle | [`CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63`](https://stellar.expert/explorer/testnet/contract/CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63) |
+| Init transaction | [`6671fa03…e634f86`](https://stellar.expert/explorer/testnet/tx/6671fa035e4da61528820b2d97a4b0c132f87d04d4fea52fb850cc2a3e634f86) |
+| First live receipt | [`ac966900…ea46e2`](https://stellar.expert/explorer/testnet/tx/ac966900cd7138057ecf5c39f7aa2a4291e6cae5d9870cc568b799a9a3ea46e2) |
+| Receipt price | `1.00049036995962` USDC/USD at 14 decimals, oracle timestamp `1796731200` |
+
+The live receipt uses escrow ID `live-check-2026-12-08-01`, sender `GBZX…AIXNYVK`, recipient `GDKAJ…X5TGP`, 10 USDC and rail `QRPH`.
+
+---
+
 ## What works today
 
 1. **Sender demo** (`/send`)
-   - Connect/create a Passkey Kit smart wallet (`C...`).
+   - Connect/create an OpenZeppelin smart account (`C...`).
    - Split a remittance into multiple milestones.
    - “Lock” the escrow behind a simulated Face ID prompt.
    - Release a tranche and read the oracle-attested receipt.
@@ -118,8 +133,8 @@ Sender browser
   Face ID / Touch ID
         │
         ▼
-Passkey Kit smart wallet (C...)
-  secp256r1 signer · OpenZeppelin Relayer pays fees
+OpenZeppelin smart account (C...)
+  secp256r1 passkey signer · public relayer proxy pays fees
         │  auth entries bound to the Soroban payload
         ▼
 TulayBridge contract (Soroban testnet)
@@ -171,7 +186,6 @@ Recipient GCash / Maya / QR Ph wallet
 │       │   │   ├── quote/route.ts
 │       │   │   ├── release/route.ts
 │       │   │   ├── settle-qr/route.ts
-│       │   │   ├── wallet/route.ts
 │       │   │   ├── receipt/route.ts
 │       │   │   ├── probe-fystack/route.ts
 │       │   │   └── health/route.ts
@@ -183,8 +197,7 @@ Recipient GCash / Maya / QR Ph wallet
 │           ├── escrow.ts     # Trustless Work V2 adapter
 │           ├── gaian.ts      # Gaian prefund flow
 │           ├── fystack.ts    # MPC + Stellar probe
-│           ├── passkey.ts    # server-only relayer
-│           ├── passkey-client.ts
+│           ├── passkey-client.ts # Smart Account Kit (browser)
 │           ├── stellar.ts    # receipt read via RPC simulation
 │           └── demo.ts       # deterministic fixtures
 ├── Cargo.toml
@@ -210,8 +223,9 @@ Key switches:
 | `TRUSTLESS_WORK_API_KEY` | Must be a **V2 beta** key for `beta.api.trustlesswork.com`. |
 | `GAIAN_API_KEY` / `_SECRET` / `GAIAN_USER_ID` | Gaian prefund flow. |
 | `FYSTACK_API_KEY` / `_SECRET` / `_WORKSPACE_ID` | Fystack MPC custody. |
-| `NEXT_PUBLIC_PASSKEY_WALLET_WASM_HASH` | Canonical Passkey Kit testnet wallet WASM hash. |
-| `OZ_RELAYER_URL` / `OZ_RELAYER_API_KEY` | OpenZeppelin Relayer Channels, server-only. |
+| `NEXT_PUBLIC_SMART_ACCOUNT_WASM_HASH` | OpenZeppelin stellar-accounts v0.8.0 testnet WASM hash. |
+| `NEXT_PUBLIC_WEBAUTHN_VERIFIER_ADDRESS` | Testnet WebAuthn verifier contract. |
+| `NEXT_PUBLIC_SMART_ACCOUNT_RELAYER_URL` | Public relayer proxy for fee sponsorship. |
 
 ---
 
@@ -241,14 +255,16 @@ Tests cover fresh, stale, future, duplicate, below-minimum, zero, unauthorized a
 
 ## Day 1 gates (do not skip)
 
+**The step-by-step partner guide is in [`docs/partner-setup.md`](docs/partner-setup.md).** It covers the Trustless Work BackOffice key, Gaian self-serve keys and prefund, Fystack keys and the Stellar probe, and the Smart Account Kit defaults.
+
 - [ ] Both teammates have a **Stellar Passport builder profile with GitHub connected**; the public repo is linked. Missing profile = automatic disqualification.
 - [ ] Register for the hackathon. The public Rise In page says submissions close **December 20**; the rebuilt PDF says “Dec 21, 10:59 AM PHT”. Treat **December 20** as the hard deadline.
 - [ ] Confirm the Trustless Work key version: V1 (`dev.api`) or V2 beta (`beta.api`). The code is wired for V2.
 - [ ] Run Gaian `createUser()` once, store `GAIAN_USER_ID`, and confirm **prefund billing** on the sandbox tenant.
 - [ ] Run the **Fystack Stellar probe**. Record the exact output in this README.
-- [ ] Confirm the [3-tool ecosystem bonus](https://www.risein.com/programs/build-your-bridge-hackathon) rules: does OpenZeppelin Smart Account Kit qualify, or only Passkey Kit?
+- [ ] Confirm the [3-tool ecosystem bonus](https://www.risein.com/programs/build-your-bridge-hackathon) rules: does OpenZeppelin Smart Account Kit qualify, or only Passkey Kit? We chose Smart Account Kit.
 - [ ] Lock the FX reference: Reflector FX PHP (if listed) or the Gaian quote rate.
-- [ ] Verify the canonical Passkey Kit wallet WASM hash against the installed release.
+- [ ] Verify the Smart Account Kit account WASM hash and WebAuthn verifier against the installed release.
 - [ ] Create the public GitHub repo and push the first commit.
 
 ---
@@ -257,7 +273,7 @@ Tests cover fresh, stale, future, duplicate, below-minimum, zero, unauthorized a
 
 - **Main Build Your Bridge track** — Payments & Remittances category. The angle: most remittance demos stop at the send; Tuláy shows the full lifecycle through milestone escrow to the recipient’s local QR wallet.
 - **Stellar Payments with Fystack & Gaian track** — the stack uses both partner APIs, with Gaian’s prefunded QR Ph rail and a Fystack MPC treasury.
-- **3-tool ecosystem bonus** — the PDF names this bonus and Passkey Kit. Confirm the exact rules with the organizers before putting the bonus in the README or pitch.
+- **3-tool ecosystem bonus** — the PDF names this bonus and Passkey Kit. We chose Smart Account Kit; confirm the exact rules with the organizers before putting the bonus in the README or pitch.
 
 The prize pool is small ($1,500 total across both tracks). Treat this as a portfolio and learning sprint, not a bet-the-month deadline.
 
@@ -282,6 +298,7 @@ The UI labels every simulated result. Do not remove those labels to make the dem
 - [Trustless Work V2 migration guide](https://docs.trustlesswork.com/trustless-work/v2-en/introduction/developer-resources/migrating-from-version-1)
 - [Gaian v2 developer docs](https://developer.gaian.network/v2/introduction)
 - [Fystack SDK docs](https://docs.fystack.io/quickstart)
-- [Passkey Kit](https://github.com/stellar/passkey-kit)
+- [OpenZeppelin Smart Account Kit](https://github.com/stellar/smart-account-kit)
+- [Passkey Kit](https://github.com/stellar/passkey-kit) (the PDF’s original choice)
 - [Reflector docs](https://reflector.network/docs)
 - [SEP-40 specification](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0040.md)

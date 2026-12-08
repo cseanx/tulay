@@ -88,7 +88,7 @@ export type IntegrationHealth = {
     trustlessWork: "live" | "demo" | "unconfigured";
     gaian: "live" | "demo" | "unconfigured";
     fystack: "live" | "demo" | "unconfigured";
-    passkey: "live" | "demo" | "unconfigured";
+    smartAccount: "live" | "demo" | "unconfigured";
     reflector: "live" | "demo" | "unconfigured";
   };
 };
