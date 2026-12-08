@@ -4,6 +4,8 @@
 
 Built by **RA!N Studio / Systems** for **Stellar Build Your Bridge 2026** — Payments & Remittances, plus the Stellar Payments with Fystack & Gaian partner track.
 
+**Repo:** <https://github.com/cseanx/tulay>
+
 > Tuláy is Tagalog for “bridge.”
 
 ---

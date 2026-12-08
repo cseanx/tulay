@@ -52,7 +52,7 @@ const INTEGRATIONS = [
     name: "Reflector",
     state: integrationState.reflector,
     detail: "SEP-40 tick + TulayBridge receipt",
-    note: "Set TULAY_BRIDGE_CONTRACT_ID and REFLECTOR_ORACLE_CONTRACT_ID to read real receipts.",
+    note: "The testnet contract and oracle are configured. In demo mode the receipt route still returns a fixture; set TULAY_DEMO=0 to read the live receipt.",
   },
 ] as const;
 
