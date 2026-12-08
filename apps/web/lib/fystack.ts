@@ -1,10 +1,14 @@
 import "server-only";
 
+import { readFileSync } from "node:fs";
+
 import {
   Environment,
   FystackSDK,
+  LocalPrivateKeySigner,
   WalletPurpose,
   WalletType,
+  type APICredentials,
   type WalletAsset,
 } from "@fystack/sdk";
 
@@ -12,7 +16,49 @@ import { env } from "./env";
 import { AppError } from "./errors";
 
 export function isFystackConfigured(): boolean {
-  return Boolean(env.fystack.apiKey && env.fystack.apiSecret);
+  return Boolean(
+    env.fystack.apiKey &&
+      (env.fystack.apiSecret ||
+        env.fystack.privateKeyPath ||
+        env.fystack.privateKeyPem),
+  );
+}
+
+function resolvePrivateKeyPem(): string | null {
+  if (env.fystack.privateKeyPem) {
+    return env.fystack.privateKeyPem.replace(/\\n/g, "\n");
+  }
+
+  if (env.fystack.privateKeyPath) {
+    try {
+      return readFileSync(env.fystack.privateKeyPath, "utf8");
+    } catch (error) {
+      throw new AppError("Could not read the Fystack Ed25519 private key.", {
+        code: "FYSTACK_PRIVATE_KEY_UNREADABLE",
+        status: 503,
+        hint: `Check FYSTACK_PRIVATE_KEY_PATH (${env.fystack.privateKeyPath}).`,
+        cause: error,
+      });
+    }
+  }
+
+  return null;
+}
+
+function credentials(): APICredentials {
+  const privateKeyPem = resolvePrivateKeyPem();
+
+  if (privateKeyPem) {
+    return {
+      apiKey: env.fystack.apiKey,
+      signer: new LocalPrivateKeySigner(privateKeyPem),
+    };
+  }
+
+  return {
+    apiKey: env.fystack.apiKey,
+    apiSecret: env.fystack.apiSecret,
+  };
 }
 
 let cachedSdk: FystackSDK | null = null;
@@ -22,15 +68,12 @@ export function fystackSdk(): FystackSDK {
     throw new AppError("Fystack sandbox credentials are not configured.", {
       code: "FYSTACK_NOT_CONFIGURED",
       status: 503,
-      hint: "Set FYSTACK_API_KEY, FYSTACK_API_SECRET and FYSTACK_WORKSPACE_ID, or keep TULAY_DEMO=1.",
+      hint: "Set FYSTACK_API_KEY plus either FYSTACK_API_SECRET (HMAC) or FYSTACK_PRIVATE_KEY_PATH/_PEM (Ed25519), and FYSTACK_WORKSPACE_ID. Or keep TULAY_DEMO=1.",
     });
   }
 
   cachedSdk ??= new FystackSDK({
-    credentials: {
-      apiKey: env.fystack.apiKey,
-      apiSecret: env.fystack.apiSecret,
-    },
+    credentials: credentials(),
     workspaceId: env.fystack.workspaceId || undefined,
     environment:
       env.fystack.environment === "production"

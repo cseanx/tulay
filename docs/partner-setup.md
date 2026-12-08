@@ -58,13 +58,33 @@ If it fails:
 | 404 / shape error | V1 key or wrong host | Use a V2 key and `beta.api.trustlesswork.com` |
 | 403 | Key lacks the role | Ask Trustless Work to enable the integration role |
 
-### One question for Trustless Work
+### Confirmed V2 constraints
 
-Our code maps the sender’s `C...` smart account as `approver` and `releaseSigner`. V2 examples use `G...` signers. Ask them:
+We tested the live V2 deploy. The API rejected the original `C...` mapping with:
 
-> We’re integrating Trustless Work V2 beta on testnet. Can an OpenZeppelin smart account (`C...`) be an `approver`/`releaseSigner`, with a separate `G...` account submitting the transaction? If yes, how should we build the approval/release XDR so the `C...` account signs the auth entry?
+```text
+roles.approvers must be a valid Stellar address (G... 56 chars);
+roles.releaseSigners must be a valid Stellar address (G... 56 chars)
+```
 
-If the answer is no, use the fallback: the sender’s `G...` settlement wallet is the approver, and the passkey gates the server-side action. The README already describes this fallback.
+It also rejected a dispute resolver that overlapped the approver, and a receiver without a funded account and USDC trustline. The working configuration is:
+
+| Role | Address |
+|---|---|
+| approver / releaseSigner | platform `G...` (`GBZX…AIXNYVK`) |
+| serviceProvider / milestone receiver | funded recipient `G...` with USDC trustline (`GC5V…W26V`) |
+| admin | distinct `G...` (`GBABI…MNTJG`) |
+| disputeResolver | distinct `G...` (`GAPFAY…MNT6C`) |
+
+The passkey gates the platform release; the smart account still signs the TulayBridge receipt. The live deploy check is:
+
+```bash
+npm run check:escrow
+```
+
+It passes and creates an unfunded escrow. Funding needs testnet USDC in the platform account. Ask Trustless Work only this follow-up:
+
+> V2 beta rejects a `C...` smart account in `roles.approvers`/`releaseSigners`. Is a future V2 release expected to support contract-account roles, or should integrators keep a `G...` release signer with a passkey/relayer gate?
 
 ---
 
@@ -125,15 +145,27 @@ Once enabled, `getOrganizationBalance` will return a balance and the live quote/
 
 ## 3. Fystack — MPC wallet and the Stellar probe
 
-### Create the keys
+### Choose an auth scheme
+
+Fystack supports two request-signing schemes. Both work in this app.
+
+| | HMAC secret | Ed25519 client key pair |
+|---|---|---|
+| Dashboard | Create a key without a public key | Choose **Client Key Pair** and paste a public key |
+| App env | `FYSTACK_API_KEY` + `FYSTACK_API_SECRET` | `FYSTACK_API_KEY` + `FYSTACK_PRIVATE_KEY_PATH` |
+| Best for | Quick sandbox testing | Fystack’s recommended setup |
+
+### Create the key
 
 1. Open **Fystack**: <https://app.fystack.io/>
 2. Sign up and create/enter a workspace.
 3. Open **API Keys**: <https://app.fystack.io/api-key>
-4. Create an API key and copy the key and secret.
+4. Create the key using your chosen scheme.
 5. Note the **workspace ID** in the dashboard.
 
-### Add them
+#### HMAC
+
+Copy the `api_secret` shown once and add:
 
 ```bash
 FYSTACK_API_KEY=your_key
@@ -142,6 +174,33 @@ FYSTACK_WORKSPACE_ID=your_workspace_id
 FYSTACK_ENV=sandbox
 ```
 
+#### Ed25519
+
+Generate a key pair. OpenSSL ships with Git for Windows, so in PowerShell:
+
+```powershell
+& "C:\Program Files\Git\usr\bin\openssl.exe" genpkey -algorithm ed25519 -out fystack-private.pem
+& "C:\Program Files\Git\usr\bin\openssl.exe" pkey -in fystack-private.pem -pubout -out fystack-public.pem
+Get-Content fystack-public.pem
+```
+
+Paste the **public** PEM into Fystack. Keep the private PEM outside the repo, for example:
+
+```text
+C:\Users\sean\.config\fystack\fystack-private.pem
+```
+
+Then add:
+
+```bash
+FYSTACK_API_KEY=your_key
+FYSTACK_PRIVATE_KEY_PATH=C:\Users\sean\.config\fystack\fystack-private.pem
+FYSTACK_WORKSPACE_ID=your_workspace_id
+FYSTACK_ENV=sandbox
+```
+
+For a Vercel deployment, put the private PEM in `FYSTACK_PRIVATE_KEY_PEM` instead; the app replaces `\n` escapes and never sends it to the browser.
+
 ### Run the probe
 
 ```bash
@@ -149,6 +208,8 @@ npm run probe:fystack
 ```
 
 It creates an MPC wallet, waits for it, prints every asset/network, and explicitly says whether a Stellar/XLM asset exists.
+
+If it returns **`401 API key not found`**, the value in `FYSTACK_API_KEY` is usually the key’s UUID/list ID, not the API key itself, or the key belongs to a different environment/workspace. Create a **sandbox** key with the public key registered, copy the actual API key value, add the workspace ID, and retry. If it returns a signature error instead, the private key does not match the public key registered on the key; recreate the key with the matching public PEM.
 
 - **If it finds Stellar:** send the output to Fystack support and ask them to confirm the network id, deposit address type and withdrawal flow. Do not send escrow USDC to it until they confirm.
 - **If it finds no Stellar:** do not claim Fystack holds Stellar USDC. Keep the prefund reconciliation path and label the settlement leg. Send the output to Fystack support and ask:
@@ -186,7 +247,7 @@ To test a live smart account, set both demo flags to `0` **and** add at least on
 | `TRUSTLESS_WORK_API_KEY` | Real V2 escrow deploy/fund | Escrow fixtures |
 | `GAIAN_API_KEY` + `GAIAN_API_SECRET` + `GAIAN_USER_ID` | Real parse/quote/order | QR quote and PHP payout |
 | Gaian prefund enabled | Real prefunded orders and balance | Order placement (quotes may still work) |
-| `FYSTACK_API_KEY` + secret + workspace | Real MPC wallet and probe | Treasury/settlement |
+| `FYSTACK_API_KEY` + workspace + HMAC secret or Ed25519 private key | Real MPC wallet and probe | Treasury/settlement |
 | Smart Account Kit defaults | Real `C...` smart account creation | Demo wallet button |
 
 ---

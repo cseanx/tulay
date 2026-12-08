@@ -26,3 +26,4 @@ apps/web/.env.*.local
 .openchamber
 .DS_Store
 *.log
+*.pem

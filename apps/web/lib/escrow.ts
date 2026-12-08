@@ -33,10 +33,12 @@ function client(): TrustlessWorkClient {
     });
   }
 
-  return new TrustlessWorkClient({
+  const tw = new TrustlessWorkClient({
     baseURL: env.trustlessWork.apiUrl,
     apiKey: env.trustlessWork.apiKey,
   });
+  tw.setTimeoutMs(60_000);
+  return tw;
 }
 
 async function signAndSubmit(
@@ -106,12 +108,15 @@ export async function createEscrow(
       "Passkey-authorized USDC remittance with milestone releases and QR Ph cash-out.",
     platformFee: env.trustlessWork.platformFee,
     roles: {
-      approvers: [input.senderContractId],
+      // Trustless Work V2 validates approvers/releaseSigners as G... accounts.
+      // The sender's C... smart account cannot fill these roles in V2 beta.
+      // The platform G... executes the release; the passkey gates the action.
+      approvers: [env.stellar.platformAddress],
       serviceProviders: [input.recipientAddress],
       platform: env.stellar.platformAddress,
-      releaseSigners: [input.senderContractId],
-      disputeResolvers: [env.stellar.platformAddress],
-      admin: env.stellar.platformAddress,
+      releaseSigners: [env.stellar.platformAddress],
+      disputeResolvers: [env.trustlessWork.disputeResolverAddress],
+      admin: env.trustlessWork.adminAddress,
       observers: [],
     },
     milestones,
@@ -166,6 +171,7 @@ export async function createEscrow(
       description: payload.description,
       sender: input.senderContractId,
       recipient: input.recipientAddress,
+      approver: env.stellar.platformAddress,
       totalUsdc,
       milestones: input.milestones.map((milestone, index) => ({
         index,

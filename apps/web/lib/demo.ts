@@ -10,7 +10,7 @@ export const DEMO_SENDER =
 export const DEMO_ESCROW_CONTRACT =
   "CB3BZRB35IL3EOFUXU6XFVTYKEFPAFIDVJYBUTHNQY7WDKESPUQP3OZ7";
 export const DEMO_RECIPIENT =
-  "GDKAJFL6WVWFL7IV3XA745KVRFSTZGOBREPICQ43EGZD7EA47LPX5TGP";
+  "GC5V4SCE6T77VRTTROYF7WRLPNSR35O5WRJ24TPIYWGZW4VOQTNUW26V";
 export const DEMO_PLATFORM =
   "GBABIEOHAE4HW6444YQHYYSYK3YKOD5GL46P3RR6ZJY6PLQO2BYMNTJG";
 export const DEMO_USDC_SAC =
@@ -56,6 +56,7 @@ export function demoEscrow(input?: {
       "Passkey-authorized USDC locked in a milestone escrow. Each tranche settles independently and cashes out to QR Ph.",
     sender: input?.sender ?? DEMO_SENDER,
     recipient: input?.recipient ?? DEMO_RECIPIENT,
+    approver: DEMO_PLATFORM,
     totalUsdc,
     milestones,
     status: "funded",

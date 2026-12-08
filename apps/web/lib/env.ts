@@ -76,6 +76,14 @@ export const env = {
     apiUrl: read("TRUSTLESS_WORK_API_URL", "https://beta.api.trustlesswork.com"),
     apiKey: trustlessWorkApiKey,
     platformFee: Number(read("TRUSTLESS_WORK_PLATFORM_FEE", "0")),
+    adminAddress: read(
+      "TRUSTLESS_WORK_ADMIN_ADDRESS",
+      "GBABIEOHAE4HW6444YQHYYSYK3YKOD5GL46P3RR6ZJY6PLQO2BYMNTJG",
+    ),
+    disputeResolverAddress: read(
+      "TRUSTLESS_WORK_DISPUTE_RESOLVER_ADDRESS",
+      "GAPFAYIEUB5LZ6ZWHKJ5LOZ2FYMOKOKM2HNDUTEJKLSEGLYLJB4MNT6C",
+    ),
   },
   gaian: {
     apiKey: gaianApiKey,
@@ -90,6 +98,8 @@ export const env = {
   fystack: {
     apiKey: fystackApiKey,
     apiSecret: fystackApiSecret,
+    privateKeyPath: read("FYSTACK_PRIVATE_KEY_PATH"),
+    privateKeyPem: read("FYSTACK_PRIVATE_KEY_PEM"),
     workspaceId: read("FYSTACK_WORKSPACE_ID"),
     environment: read("FYSTACK_ENV", "sandbox") === "production" ? "production" : "sandbox",
     sandboxFallback: read("FYSTACK_SANDBOX_FALLBACK", "1") === "1",
@@ -117,7 +127,10 @@ export const integrationState = {
       : ("unconfigured" as const),
   fystack: isDemoMode
     ? ("demo" as const)
-    : fystackApiKey && fystackApiSecret
+    : fystackApiKey &&
+        (fystackApiSecret ||
+          env.fystack.privateKeyPath ||
+          env.fystack.privateKeyPem)
       ? ("live" as const)
       : ("unconfigured" as const),
   smartAccount: isDemoMode

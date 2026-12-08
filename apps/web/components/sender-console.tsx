@@ -186,7 +186,7 @@ export function SenderConsole() {
             body: JSON.stringify({
               contractId: escrow.contractId,
               milestoneIndex: index,
-              releaseSigner: sender,
+              releaseSigner: escrow.approver,
             }),
           });
 
@@ -205,7 +205,7 @@ export function SenderConsole() {
 
           if (payload.requiresSignature) {
             setReleaseNotice(
-              "Trustless Work built the release XDR. Sign it with the smart account, then submit it through the send-transaction endpoint.",
+              "Trustless Work built the release XDR for the platform G... signer. Submit it through the send-transaction endpoint; the Face ID gate is the approval step.",
             );
             return;
           }
@@ -590,6 +590,14 @@ export function SenderConsole() {
                   <Stat label="Total" value={`${formatUsdc(escrow.totalUsdc)} USDC`} />
                   <Stat label="Recipient" value={recipientName} detail={shortAddress(escrow.recipient)} />
                 </div>
+                <p className="text-[11px] leading-5 text-muted-foreground">
+                  Escrow signer:{" "}
+                  <span className="font-mono text-foreground">
+                    {shortAddress(escrow.approver)}
+                  </span>{" "}
+                  · G... account, passkey-gated. Trustless Work V2 does not accept
+                  a C... approver.
+                </p>
 
                 <div className="space-y-2.5">
                   {escrow.milestones.map((milestone) => {
@@ -657,7 +665,8 @@ export function SenderConsole() {
                 </p>
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">
                   Connect the wallet, define the tranches, then lock the total.
-                  The sender’s C... account is the approver and release signer.
+                  The sender’s C... account authorizes the receipt; the escrow’s
+                  G... signer executes the release behind the Face ID gate.
                 </p>
               </div>
             )}

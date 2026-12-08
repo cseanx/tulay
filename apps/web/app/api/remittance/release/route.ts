@@ -34,7 +34,10 @@ export async function POST(request: NextRequest) {
 
     const release = await buildReleaseTransaction({
       contractId: parsed.data.contractId,
-      releaseSigner: parsed.data.releaseSigner,
+      // Trustless Work V2 only accepts G... release signers.
+      // The sender's Face ID gates the platform signer; the C... smart account
+      // cannot fill this role in V2 beta.
+      releaseSigner: env.stellar.platformAddress,
       milestoneIndexes: [parsed.data.milestoneIndex],
     });
 

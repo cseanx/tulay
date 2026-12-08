@@ -18,6 +18,7 @@ export type EscrowView = {
   description: string;
   sender: string;
   recipient: string;
+  approver: string;
   totalUsdc: number;
   milestones: EscrowMilestone[];
   status: "deployed" | "funded" | "partially_released" | "released" | "awaiting_signature";

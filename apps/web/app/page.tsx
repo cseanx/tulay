@@ -181,8 +181,8 @@ export default function Home() {
           {[
             {
               number: "01",
-              title: "Lock with Face ID",
-              body: "The sender’s Smart Account Kit C... wallet signs the escrow lock. The biometric prompt is bound to that exact Soroban authorization — not a reusable login session.",
+              title: "Authorize with Face ID",
+              body: "The sender authorizes with Face ID. The smart account signs the receipt; Trustless Work’s G... release signer executes the escrow. V2 does not accept a C... approver.",
               icon: Fingerprint,
               tone: "text-primary",
             },
@@ -398,7 +398,7 @@ function HeroVisual() {
           Face ID verified
         </p>
         <p className="mt-2 text-sm font-semibold text-foreground">
-          Escrow lock signed
+          Release authorized
         </p>
         <p className="mt-1 font-mono text-[10px] text-muted-foreground">
           C...9F2A · auth payload

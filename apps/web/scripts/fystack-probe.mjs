@@ -1,16 +1,21 @@
+import { readFileSync } from "node:fs";
+
 import {
   Environment,
   FystackSDK,
+  LocalPrivateKeySigner,
   WalletPurpose,
   WalletType,
 } from "@fystack/sdk";
 
 const apiKey = process.env.FYSTACK_API_KEY;
 const apiSecret = process.env.FYSTACK_API_SECRET;
+const privateKeyPath = process.env.FYSTACK_PRIVATE_KEY_PATH;
+const privateKeyPem = process.env.FYSTACK_PRIVATE_KEY_PEM?.replace(/\\n/g, "\n");
 
-if (!apiKey || !apiSecret) {
+if (!apiKey || (!apiSecret && !privateKeyPath && !privateKeyPem)) {
   console.error(
-    "Missing FYSTACK_API_KEY / FYSTACK_API_SECRET. Add them to apps/web/.env.local first.",
+    "Missing Fystack credentials. Set FYSTACK_API_KEY plus either FYSTACK_API_SECRET (HMAC) or FYSTACK_PRIVATE_KEY_PATH/_PEM (Ed25519).",
   );
   process.exit(1);
 }
@@ -20,8 +25,17 @@ const environment =
     ? Environment.Production
     : Environment.Sandbox;
 
+const credentials = privateKeyPem || privateKeyPath
+  ? {
+      apiKey,
+      signer: new LocalPrivateKeySigner(
+        privateKeyPem ?? readFileSync(privateKeyPath, "utf8"),
+      ),
+    }
+  : { apiKey, apiSecret };
+
 const sdk = new FystackSDK({
-  credentials: { apiKey, apiSecret },
+  credentials,
   workspaceId: process.env.FYSTACK_WORKSPACE_ID || undefined,
   environment,
   debug: true,

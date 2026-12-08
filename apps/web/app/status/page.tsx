@@ -24,7 +24,7 @@ const INTEGRATIONS = [
     name: "Trustless Work",
     state: integrationState.trustlessWork,
     detail: "V2 beta escrow · beta.api.trustlesswork.com",
-    note: "Use a V2 beta key. The V1 API returns unsignedTransaction, singular roles and different endpoints.",
+    note: "V2 key validated and a live escrow deployed. V2 only accepts G... approvers/releaseSigners; the app uses the platform G... with a passkey-gated release.",
   },
   {
     key: "gaian",
@@ -65,11 +65,11 @@ const GATES = [
     label: "Critical",
   },
   {
-    title: "Trustless Work key version",
+    title: "Live escrow deploy",
     detail:
-      "Confirm whether the key is V1 (dev.api) or V2 beta (beta.api). The code is wired for V2. A V1 key will fail with a shape/auth error.",
-    tone: "warning" as const,
-    label: "Confirm",
+      "V2 key validated and a live escrow deployed. V2 rejects C... approvers/releaseSigners, so the platform G... signs and the passkey gates the action. Funding needs testnet USDC and a recipient trustline.",
+    tone: "success" as const,
+    label: "Done",
   },
   {
     title: "Gaian user + prefund billing",

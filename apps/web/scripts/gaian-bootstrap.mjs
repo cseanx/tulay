@@ -21,20 +21,26 @@ const client = new GaianClient({
 });
 
 console.log(`Gaian environment: ${environment}`);
-console.log("Creating a tenant user…");
 
-const created = await client.createUser();
-const userId = created.data?.userId;
+let userId = process.env.GAIAN_USER_ID?.trim();
 
-if (!userId) {
-  console.error("Gaian did not return a userId.");
-  process.exit(1);
+if (userId) {
+  console.log(`Using existing GAIAN_USER_ID=${userId}`);
+} else {
+  console.log("Creating a tenant user…");
+  const created = await client.createUser();
+  userId = created.data?.userId;
+
+  if (!userId) {
+    console.error("Gaian did not return a userId.");
+    process.exit(1);
+  }
+
+  console.log("");
+  console.log("Add this line to apps/web/.env.local:");
+  console.log(`GAIAN_USER_ID=${userId}`);
+  console.log("");
 }
-
-console.log("");
-console.log("Add this line to apps/web/.env.local:");
-console.log(`GAIAN_USER_ID=${userId}`);
-console.log("");
 
 try {
   const markets = await client.getMarkets({ userId });

@@ -6,6 +6,23 @@ Built by **RA!N Studio / Systems** for **Stellar Build Your Bridge 2026** — Pa
 
 **Repo:** <https://github.com/cseanx/tulay>
 
+<p align="center">
+  <a href="https://stellar.org"><img alt="Stellar" src="https://img.shields.io/badge/Stellar-7B61FF?style=for-the-badge&logo=stellar&logoColor=white"></a>
+  <a href="https://soroban.stellar.org"><img alt="Soroban" src="https://img.shields.io/badge/Soroban-0E4F48?style=for-the-badge"></a>
+  <a href="https://developers.stellar.org/docs/tokens/stellar-asset-contracts"><img alt="USDC" src="https://img.shields.io/badge/USDC-2775CA?style=for-the-badge"></a>
+  <a href="https://nextjs.org"><img alt="Next.js 15" src="https://img.shields.io/badge/Next.js_15-000000?style=for-the-badge&logo=nextdotjs&logoColor=white"></a>
+  <a href="https://www.typescriptlang.org"><img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white"></a>
+  <a href="https://www.rust-lang.org"><img alt="Rust" src="https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white"></a>
+</p>
+
+<p align="center">
+  <a href="https://www.openzeppelin.com"><img alt="OpenZeppelin Smart Accounts" src="https://img.shields.io/badge/OpenZeppelin_Smart_Accounts-4E5EE4?style=for-the-badge&logo=openzeppelin&logoColor=white"></a>
+  <a href="https://trustlesswork.com"><img alt="Trustless Work" src="https://img.shields.io/badge/Trustless_Work-0E4F48?style=for-the-badge"></a>
+  <a href="https://reflector.network"><img alt="Reflector SEP-40" src="https://img.shields.io/badge/Reflector_SEP--40-6D28D9?style=for-the-badge"></a>
+  <a href="https://fystack.io"><img alt="Fystack MPC" src="https://img.shields.io/badge/Fystack_MPC-1F2937?style=for-the-badge"></a>
+  <a href="https://gaian.network"><img alt="Gaian QR Ph" src="https://img.shields.io/badge/Gaian_QR_Ph-0EA5A4?style=for-the-badge"></a>
+</p>
+
 > Tuláy is Tagalog for “bridge.”
 
 ---
@@ -16,9 +33,9 @@ Built by **RA!N Studio / Systems** for **Stellar Build Your Bridge 2026** — Pa
 |---|---|
 | `TulayBridge` Soroban contract | **Deployed on testnet**, initialized with Reflector’s CEX USDC feed. 8/8 host tests pass; a real receipt is recorded. |
 | Next.js demo app | Working in **demo mode**: sender escrow, milestone release, receipt, QR quote, prefunded cash-out. |
-| Trustless Work V2 | Adapter wired. Needs a V2 beta key and role confirmation. |
+| Trustless Work V2 | **V2 key validated; live multi-release escrow deployed.** Funding pending testnet USDC. |
 | Gaian v2 | Adapter wired for the **prefunded** flow. Needs sandbox keys + a KYC-eligible user. |
-| Fystack | Adapter wired. **Stellar support is unconfirmed**; the status page probes for it. |
+| Fystack | Adapter wired for HMAC and Ed25519. **Stellar support is unconfirmed**; the status page probes for it. Sandbox key validation is pending. |
 | OpenZeppelin Smart Account Kit | Browser wallet creation wired with the public testnet relayer proxy. |
 | Reflector receipt | Read route wired. Needs a deployed bridge contract + oracle ID. |
 
@@ -36,8 +53,11 @@ The app defaults to deterministic, clearly labeled **demo mode**. Nothing in the
 | Init transaction | [`6671fa03…e634f86`](https://stellar.expert/explorer/testnet/tx/6671fa035e4da61528820b2d97a4b0c132f87d04d4fea52fb850cc2a3e634f86) |
 | First live receipt | [`ac966900…ea46e2`](https://stellar.expert/explorer/testnet/tx/ac966900cd7138057ecf5c39f7aa2a4291e6cae5d9870cc568b799a9a3ea46e2) |
 | Receipt price | `1.00049036995962` USDC/USD at 14 decimals, oracle timestamp `1796731200` |
+| Live V2 escrow (deploy check) | [`CDPVIUQ2ITGW36SU6HPQHMEO7KWFEWKS6MIBHLUUDAPJRQEQHAPSUCNN`](https://stellar.expert/explorer/testnet/contract/CDPVIUQ2ITGW36SU6HPQHMEO7KWFEWKS6MIBHLUUDAPJRQEQHAPSUCNN) · [tx `465fd757…50049b`](https://stellar.expert/explorer/testnet/tx/465fd7572bb3a249d2e5af15e38d75d81a6b16b3b9c22a77a3c7d2d63d50049b) |
 
 The live receipt uses escrow ID `live-check-2026-12-08-01`, sender `GBZX…AIXNYVK`, recipient `GDKAJ…X5TGP`, 10 USDC and rail `QRPH`.
+
+The live V2 escrow deploy check used the platform `G...` as approver/releaseSigner, the funded `GC5V…W26V` recipient with a USDC trustline, a distinct admin, and a distinct dispute resolver. It is deployed but unfunded.
 
 ---
 
@@ -145,8 +165,9 @@ TulayBridge contract (Soroban testnet)
         │
         ▼
 Trustless Work multi-release escrow
-  approver / releaseSigner: sender
-  serviceProvider / receiver: recipient settlement wallet
+  approver / releaseSigner: platform G... (passkey-gated)
+  serviceProvider / receiver: recipient G... with a USDC trustline
+  admin / disputeResolver: distinct G... accounts
   milestones release independently
         │
         ▼
@@ -165,6 +186,10 @@ Recipient GCash / Maya / QR Ph wallet
 **Gaian v2 does not list Stellar as a settlement chain.** Its `ChainID` values cover Ethereum, Optimism, BSC, Polygon, Base, Arbitrum and Solana. Tuláy therefore uses Gaian’s **prefunded** flow: Gaian pays PHP from a prefunded tenant balance, and the Stellar escrow release reconciles against that balance. This is a deliberate bridge, not an on-chain Stellar payout.
 
 **Fystack Stellar support is unconfirmed.** `@fystack/sdk 0.2.0` exposes EVM, Bitcoin, Solana and Tron address types. The status page runs a probe against the sandbox workspace. If no Stellar asset appears, keep the prefund reconciliation path and label the settlement leg clearly.
+
+**Trustless Work V2 only accepts `G...` approvers and release signers.** The live API rejected the `C...` smart account with: `roles.approvers must be a valid Stellar address (G... 56 chars)`. The app therefore uses the platform `G...` as the escrow approver/releaseSigner and treats the passkey as the authorization gate. The smart account still signs the TulayBridge receipt. Say “passkey-gated escrow,” not “passkey-owned escrow.”
+
+**Every receiver needs a testnet account and a USDC trustline.** The V2 deploy check initially failed with `ESCROW_RECEIVER_TRUSTLINE_MISSING`. The demo recipient is now a funded `G...` with a USDC trustline; any live recipient must be funded first.
 
 **XLM/USD is not USD/PHP.** The contract stores a freshness-checked oracle tick; it does not claim to price pesos. The peso reference is the Gaian quote. If Reflector’s FX feed lists PHP, use that feed explicitly and verify the asset.
 
@@ -223,8 +248,11 @@ Key switches:
 | `REFLECTOR_ORACLE_CONTRACT_ID` | Oracle used at `init` time. |
 | `STELLAR_PLATFORM_ADDRESS` / `_SECRET` | Funded testnet key that submits Trustless Work XDR. |
 | `TRUSTLESS_WORK_API_KEY` | Must be a **V2 beta** key for `beta.api.trustlesswork.com`. |
+| `TRUSTLESS_WORK_ADMIN_ADDRESS` | Distinct G... admin; required by V2 and separate from every other role. |
+| `TRUSTLESS_WORK_DISPUTE_RESOLVER_ADDRESS` | Distinct G... dispute resolver; cannot overlap approvers/service providers/release signers. |
 | `GAIAN_API_KEY` / `_SECRET` / `GAIAN_USER_ID` | Gaian prefund flow. |
-| `FYSTACK_API_KEY` / `_SECRET` / `_WORKSPACE_ID` | Fystack MPC custody. |
+| `FYSTACK_API_KEY` / `_WORKSPACE_ID` | Fystack MPC custody. |
+| `FYSTACK_API_SECRET` or `FYSTACK_PRIVATE_KEY_PATH` | HMAC secret **or** Ed25519 private PEM. The app supports both. |
 | `NEXT_PUBLIC_SMART_ACCOUNT_WASM_HASH` | OpenZeppelin stellar-accounts v0.8.0 testnet WASM hash. |
 | `NEXT_PUBLIC_WEBAUTHN_VERIFIER_ADDRESS` | Testnet WebAuthn verifier contract. |
 | `NEXT_PUBLIC_SMART_ACCOUNT_RELAYER_URL` | Public relayer proxy for fee sponsorship. |
@@ -261,7 +289,8 @@ Tests cover fresh, stale, future, duplicate, below-minimum, zero, unauthorized a
 
 - [ ] Both teammates have a **Stellar Passport builder profile with GitHub connected**; the public repo is linked. Missing profile = automatic disqualification.
 - [ ] Register for the hackathon. The public Rise In page says submissions close **December 20**; the rebuilt PDF says “Dec 21, 10:59 AM PHT”. Treat **December 20** as the hard deadline.
-- [ ] Confirm the Trustless Work key version: V1 (`dev.api`) or V2 beta (`beta.api`). The code is wired for V2.
+- [x] Validate the Trustless Work V2 key and deploy a live multi-release escrow. `npm run check:escrow` passes. Funding still needs testnet USDC.
+- [ ] Fund the live escrow only after the recipient’s USDC trustline and the platform USDC balance are confirmed.
 - [ ] Run Gaian `createUser()` once, store `GAIAN_USER_ID`, and confirm **prefund billing** on the sandbox tenant.
 - [ ] Run the **Fystack Stellar probe**. Record the exact output in this README.
 - [ ] Confirm the [3-tool ecosystem bonus](https://www.risein.com/programs/build-your-bridge-hackathon) rules: does OpenZeppelin Smart Account Kit qualify, or only Passkey Kit? We chose Smart Account Kit.
