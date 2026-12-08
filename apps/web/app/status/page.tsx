@@ -38,7 +38,7 @@ const INTEGRATIONS = [
     name: "Fystack",
     state: integrationState.fystack,
     detail: "MPC custody · @fystack/sdk 0.2.0",
-    note: "The SDK exposes EVM/BTC/SOL/TRON address types. Stellar support is a Day 1 probe, not an assumption.",
+    note: "Sandbox probe passed: a Stellar Testnet MPC wallet has XLM + USDC and received 9.97 USDC from a live escrow release.",
   },
   {
     key: "smartAccount",
@@ -79,11 +79,11 @@ const GATES = [
     label: "Confirm",
   },
   {
-    title: "Fystack Stellar probe",
+    title: "Fystack Stellar settlement",
     detail:
-      "Run the probe against a sandbox MPC wallet. If no Stellar asset exists, keep the prefund reconciliation path and label it.",
-    tone: "info" as const,
-    label: "Probe",
+      "Sandbox probe passed: the MPC wallet has a Stellar Testnet address, a USDC trustline, and 9.97 USDC received from a live escrow release.",
+    tone: "success" as const,
+    label: "Done",
   },
   {
     title: "3-tool ecosystem bonus",

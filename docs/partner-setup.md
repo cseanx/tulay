@@ -225,16 +225,36 @@ npm run probe:fystack
 
 It creates an MPC wallet, waits for it, prints every asset/network, and explicitly says whether a Stellar/XLM asset exists.
 
-If it returns **`401 API key not found`**, the value in `FYSTACK_API_KEY` is usually the key’s UUID/list ID, not the API key itself, or the key belongs to a different environment/workspace. Create a **sandbox** key with the public key registered, copy the actual API key value, add the workspace ID, and retry. If it returns a signature error instead, the private key does not match the public key registered on the key; recreate the key with the matching public PEM.
+If it returns **`401 API key not found`**, the value in `FYSTACK_API_KEY` is usually the key’s UUID/list ID, not the API key itself, or the key belongs to a different deployment. The sandbox is **`enterprise-sandbox.fystack.io`**, not `app.fystack.io`. Create a **sandbox** key, copy the actual API key value, and retry. If it returns **`Invalid access sign`**, the private key does not match the public key registered on the key; recreate the key with the matching public PEM.
 
-- **If it finds Stellar:** send the output to Fystack support and ask them to confirm the network id, deposit address type and withdrawal flow. Do not send escrow USDC to it until they confirm.
+**Confirmed result:** the sandbox created a Stellar Testnet MPC wallet:
+
+```text
+Wallet ID: 9c63178b-aba7-4de1-a560-126c017107b6
+Stellar address: GCUN6RWFUOJ5UNQAYXZ4OMTYRJ4BHGA2KPUP5EUYGJTVRP3EXTYQGBFC
+Stellar network: Stellar Testnet (chain_id 1002)
+```
+
+The wallet first exposed XLM only. To activate USDC:
+
+1. Fund the Stellar address with XLM (Friendbot works on testnet) so the account exists.
+2. Add the whitelisted Stellar USDC asset:
+   ```bash
+   npm run fystack:add-usdc
+   ```
+   Asset ID: `e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b` (address `GBBD47…:USDC`, 7 decimals).
+3. Re-run `npm run fystack:add-usdc` after the account is funded; `asset_opt_in_status` should become `active`.
+4. Verify the trustline on Horizon. The wallet then received **9.97 USDC** from the live escrow `CAEZX…`.
+
+If the asset catalog in a new workspace does not show Stellar USDC, use the asset request flow or contact Fystack support:
+
 - **If it finds no Stellar:** do not claim Fystack holds Stellar USDC. Keep the prefund reconciliation path and label the settlement leg. Send the output to Fystack support and ask:
 
 > We’re building a Stellar USDC remittance demo. The TypeScript SDK (`@fystack/sdk 0.2.0`) exposes EVM, Bitcoin, Solana and Tron address types. Does the hosted platform support Stellar MPC wallets and USDC on Stellar? If yes, what network id and withdrawal parameters should we use? If no, is there a recommended Stellar settlement pattern?
 
 ### Why this matters
 
-The PDF architecture assumes a “Fystack MPC treasury” that reconciles the Stellar release. That only works if Fystack can hold or receive Stellar USDC. Until the probe confirms it, the honest description is “Fystack MPC custody with a prefund reconciliation path,” not “Fystack settles Stellar USDC.”
+The PDF architecture assumes a “Fystack MPC treasury” that reconciles the Stellar release. The sandbox now confirms Fystack can hold Stellar USDC: the MPC wallet has an active USDC trustline and received 9.97 USDC from the live escrow `CAEZX…`. Keep the probe for new workspaces, because assets and networks are workspace-scoped.
 
 ---
 

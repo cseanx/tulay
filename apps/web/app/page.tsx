@@ -338,8 +338,9 @@ export default function Home() {
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
               Gaian v2 does not list Stellar as a settlement chain, so Tuláy
               uses Gaian’s prefunded flow. The Stellar escrow release reconciles
-              against the prefunded balance. Fystack’s Stellar support is a
-              Day 1 probe, not an assumption.
+              against the prefunded balance. Fystack’s sandbox does support
+              Stellar: its MPC wallet has a USDC trustline and received a live
+              payout.
             </p>
           </div>
         </div>

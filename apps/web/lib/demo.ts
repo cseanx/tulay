@@ -158,33 +158,35 @@ export function demoRelease() {
 
 export function demoFystackProbe() {
   return {
-    supported: false,
+    supported: true,
     simulated: true,
-    walletId: "demo-fystack-wallet",
+    walletId: "9c63178b-aba7-4de1-a560-126c017107b6",
     addressType: "mpc",
     assets: [
       {
-        symbol: "USDC",
-        name: "USD Coin",
-        network: "Ethereum Sepolia",
-        chainId: 11155111,
-        isEvm: true,
-        addressType: "evm",
-        depositAddress: "0x8f3a2b1c9d4e5f60718293a4b5c6d7e8f9012345",
+        symbol: "XLM",
+        name: "Stellar Lumens",
+        network: "Stellar Testnet",
+        chainId: 1002,
+        isEvm: false,
+        addressType: "stellar",
+        depositAddress:
+          "GCUN6RWFUOJ5UNQAYXZ4OMTYRJ4BHGA2KPUP5EUYGJTVRP3EXTYQGBFC",
       },
       {
-        symbol: "SOL",
-        name: "Solana",
-        network: "Solana Devnet",
-        chainId: 101,
+        symbol: "USDC",
+        name: "USD Coin (Stellar testnet)",
+        network: "Stellar Testnet",
+        chainId: 1002,
         isEvm: false,
-        addressType: "sol",
-        depositAddress: "9xQeWvG816bUx9EPjHmaT23yvVM5p1VQ3j7Z1s2K3L4M",
+        addressType: "stellar",
+        depositAddress:
+          "GCUN6RWFUOJ5UNQAYXZ4OMTYRJ4BHGA2KPUP5EUYGJTVRP3EXTYQGBFC",
       },
     ],
     evidence:
-      "The installed @fystack/sdk 0.2.0 only exposes EVM, Bitcoin, Solana and Tron address types. No Stellar address type is present in the SDK.",
+      "Fystack sandbox created a Stellar Testnet MPC wallet and activated a USDC trustline. A live escrow released 9.97 USDC to this wallet.",
     recommendation:
-      "Confirm Stellar support with the Fystack team before treating the MPC wallet as a Stellar settlement account. Until then, keep the prefund reconciliation path and label it clearly.",
+      "Use the Fystack Stellar wallet as the settlement receiver. The live proof is recorded in the README.",
   };
 }

@@ -35,7 +35,7 @@ Built by **RA!N Studio / Systems** for **Stellar Build Your Bridge 2026** — Pa
 | Next.js demo app | Working in **demo mode**: sender escrow, milestone release, receipt, QR quote, prefunded cash-out. |
 | Trustless Work V2 | **V2 key validated; live escrow funded; milestone 1 released.** Recipient paid 9.97 USDC; 5 USDC remains for milestone 2. |
 | Gaian v2 | Sandbox keys and tenant user created. **PH KYC and prefund billing are pending.** |
-| Fystack | Adapter wired for HMAC and Ed25519. **Ed25519 keypair generated; Fystack dashboard key/workspace and the Stellar probe are pending.** |
+| Fystack | **Sandbox validated. Stellar Testnet MPC wallet with XLM + USDC; a live escrow released 9.97 USDC to it.** |
 | OpenZeppelin Smart Account Kit | Browser wallet creation wired with the public testnet relayer proxy. |
 | Reflector receipt | Read route wired. Needs a deployed bridge contract + oracle ID. |
 
@@ -63,6 +63,32 @@ The app defaults to deterministic, clearly labeled **demo mode**. Nothing in the
 The live receipt uses escrow ID `live-check-2026-12-08-01`, sender `GBZX…AIXNYVK`, recipient `GDKAJ…X5TGP`, 10 USDC and rail `QRPH`.
 
 The live V2 escrow used the platform `G...` as approver/releaseSigner, the funded `GC5V…W26V` recipient with a USDC trustline, a distinct admin, and a distinct dispute resolver. `npm run check:fund-release` funds 15 USDC, approves milestone 1, and releases it. The remaining 5 USDC is still locked for milestone 2.
+
+### Second live run — Fystack settlement
+
+| Item | Value |
+|---|---|
+| Fystack Stellar MPC wallet | [`GCUN6RWFUOJ5UNQAYXZ4OMTYRJ4BHGA2KPUP5EUYGJTVRP3EXTYQGBFC`](https://stellar.expert/explorer/testnet/account/GCUN6RWFUOJ5UNQAYXZ4OMTYRJ4BHGA2KPUP5EUYGJTVRP3EXTYQGBFC) · wallet ID `9c63178b-aba7-4de1-a560-126c017107b6` |
+| Fystack live escrow | [`CAEZXJDJWNU6UUIRRPHSRTTPQCMK74G2Q2IYAUZ54FUEJVEMGJ6JZVUG`](https://stellar.expert/explorer/testnet/contract/CAEZXJDJWNU6UUIRRPHSRTTPQCMK74G2Q2IYAUZ54FUEJVEMGJ6JZVUG) |
+| Fund 15 USDC | [tx `d669bb20…7bb756`](https://stellar.expert/explorer/testnet/tx/d669bb20208023abc3f303d8fd11eb5bcd6c543d0452e4438c4dbc71577bb756) |
+| Approve milestone 1 | [tx `db992ba4…4f5b50`](https://stellar.expert/explorer/testnet/tx/db992ba4fe2790b173e9368fdfae1140d54b00a4a0da004cd062cb1b7c4f5b50) |
+| Release milestone 1 | [tx `6421f8c4…c3d3351`](https://stellar.expert/explorer/testnet/tx/6421f8c4a543b2b05a3915acb74b10ee7add8f916e7e61bb3e3e089ecc3d3351) |
+| Fystack wallet received | **9.97 USDC** (10 USDC minus the 0.3% fee) |
+| Escrow remaining | **5 USDC** (milestone 2) |
+
+The Fystack wallet’s Stellar account now has an **active USDC trustline**. The account was created by funding the Stellar deposit address with testnet XLM, then re-adding the whitelisted USDC asset (`e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b`) to activate the trustline.
+
+### 100 USDC reconciliation
+
+| Location | USDC |
+|---|---:|
+| Platform wallet | 70.00 |
+| Escrow 1 (`CDPVIUQ2…`) | 5.00 |
+| Escrow 2 (`CAEZ…`) | 5.00 |
+| Recipient `GC5V…` | 9.97 |
+| Fystack wallet `GCUN…` | 9.97 |
+| Trustless Work fees | 0.06 |
+| **Total** | **100.00** |
 
 ---
 
@@ -176,7 +202,7 @@ Trustless Work multi-release escrow
   milestones release independently
         │
         ▼
-Fystack MPC treasury (subject to Stellar support probe)
+Fystack MPC settlement wallet (Stellar Testnet, USDC trustline)
         │  reconciliation / prefund
         ▼
 Gaian v2 prefunded QR Ph
@@ -190,7 +216,7 @@ Recipient GCash / Maya / QR Ph wallet
 
 **Gaian v2 does not list Stellar as a settlement chain.** Its `ChainID` values cover Ethereum, Optimism, BSC, Polygon, Base, Arbitrum and Solana. Tuláy therefore uses Gaian’s **prefunded** flow: Gaian pays PHP from a prefunded tenant balance, and the Stellar escrow release reconciles against that balance. This is a deliberate bridge, not an on-chain Stellar payout.
 
-**Fystack Stellar support is unconfirmed.** `@fystack/sdk 0.2.0` exposes EVM, Bitcoin, Solana and Tron address types. The status page runs a probe against the sandbox workspace. If no Stellar asset appears, keep the prefund reconciliation path and label the settlement leg clearly.
+**Fystack Stellar support is confirmed in the sandbox.** The probe created a Stellar Testnet MPC wallet (`GCUN…`) with XLM, then the whitelisted USDC asset was added and the trustline activated after funding the account with XLM. A live escrow released 9.97 USDC to it. The published SDK address-type docs still omit Stellar, so keep the probe in the loop and confirm the asset catalog for any new workspace.
 
 **Trustless Work V2 only accepts `G...` approvers and release signers.** The live API rejected the `C...` smart account with: `roles.approvers must be a valid Stellar address (G... 56 chars)`. The app therefore uses the platform `G...` as the escrow approver/releaseSigner and treats the passkey as the authorization gate. The smart account still signs the TulayBridge receipt. Say “passkey-gated escrow,” not “passkey-owned escrow.”
 
@@ -297,7 +323,7 @@ Tests cover fresh, stale, future, duplicate, below-minimum, zero, unauthorized a
 - [x] Validate the Trustless Work V2 key and deploy a live multi-release escrow. `npm run check:escrow` passes. Funding still needs testnet USDC.
 - [ ] Fund the live escrow only after the recipient’s USDC trustline and the platform USDC balance are confirmed.
 - [ ] Run Gaian `createUser()` once, store `GAIAN_USER_ID`, and confirm **prefund billing** on the sandbox tenant.
-- [ ] Run the **Fystack Stellar probe**. Record the exact output in this README.
+- [x] Run the **Fystack Stellar probe**. Sandbox wallet `GCUN…` has XLM + USDC; a live escrow released 9.97 USDC to it.
 - [ ] Confirm the [3-tool ecosystem bonus](https://www.risein.com/programs/build-your-bridge-hackathon) rules: does OpenZeppelin Smart Account Kit qualify, or only Passkey Kit? We chose Smart Account Kit.
 - [ ] Lock the FX reference: Reflector FX PHP (if listed) or the Gaian quote rate.
 - [ ] Verify the Smart Account Kit account WASM hash and WebAuthn verifier against the installed release.
@@ -321,7 +347,7 @@ The prize pool is small ($1,500 total across both tracks). Treat this as a portf
 - Escrow deployment/funding.
 - Milestone releases.
 - Gaian quotes and payouts when keys or prefund billing are absent.
-- Fystack wallet creation and settlement.
+- Fystack wallet creation and settlement in the UI. The CLI probe and live escrow settlement are real; the UI still uses demo fixtures until `TULAY_DEMO=0`.
 - The receipt read from `TulayBridge` until the contract is deployed and configured.
 
 The UI labels every simulated result. Do not remove those labels to make the demo look more live.
