@@ -1,0 +1,287 @@
+# Tuláy
+
+**Seedless USDC remittances on Stellar, with milestone escrow and QR Ph cash-out in the Philippines.**
+
+Built by **RA!N Studio / Systems** for **Stellar Build Your Bridge 2026** — Payments & Remittances, plus the Stellar Payments with Fystack & Gaian partner track.
+
+> Tuláy is Tagalog for “bridge.”
+
+---
+
+## Status
+
+| Layer | State |
+|---|---|
+| `TulayBridge` Soroban contract | Built and tested. 8/8 host tests pass; WASM builds. |
+| Next.js demo app | Working in **demo mode**: sender escrow, milestone release, receipt, QR quote, prefunded cash-out. |
+| Trustless Work V2 | Adapter wired. Needs a V2 beta key and role confirmation. |
+| Gaian v2 | Adapter wired for the **prefunded** flow. Needs sandbox keys + a KYC-eligible user. |
+| Fystack | Adapter wired. **Stellar support is unconfirmed**; the status page probes for it. |
+| Passkey Kit | Server relayer route wired. Needs the canonical wallet WASM hash and an OpenZeppelin Relayer key. |
+| Reflector receipt | Read route wired. Needs a deployed bridge contract + oracle ID. |
+
+The app defaults to deterministic, clearly labeled **demo mode**. Nothing in the demo moves real money.
+
+---
+
+## What works today
+
+1. **Sender demo** (`/send`)
+   - Connect/create a Passkey Kit smart wallet (`C...`).
+   - Split a remittance into multiple milestones.
+   - “Lock” the escrow behind a simulated Face ID prompt.
+   - Release a tranche and read the oracle-attested receipt.
+
+2. **Recipient demo** (`/cashout`)
+   - Paste or scan a Maya / GCash / QR Ph payload.
+   - Lock a PHP quote with an FX rate and fee.
+   - Run the prefunded Gaian order and show the settlement timeline.
+   - Every simulated output carries a visible **SIMULATED** badge.
+
+3. **Build status** (`/status`)
+   - Shows live / demo / unconfigured integrations.
+   - Runs the **Fystack Stellar probe**.
+   - Lists the Day 1 gates and the deadline discrepancy.
+
+---
+
+## Quick start
+
+### 1. Contract
+
+```bash
+cargo test -p tulay-bridge
+stellar contract build --package tulay-bridge
+```
+
+Artifact: `target/wasm32v1-none/release/tulay_bridge.wasm`
+
+Deploy to testnet:
+
+```bash
+stellar contract deploy \
+  --wasm target/wasm32v1-none/release/tulay_bridge.wasm \
+  --source-account <funded-testnet-identity> \
+  --network testnet \
+  --alias tulay-bridge
+```
+
+Then initialize it with the Reflector oracle you intend to use:
+
+```bash
+stellar contract invoke \
+  --id tulay-bridge \
+  --network testnet \
+  --source-account <funded-testnet-identity> \
+  -- init \
+  --admin <G... or C...> \
+  --oracle_address <Reflector contract C...> \
+  --oracle_asset '{"Other":"USDC"}' \
+  --max_staleness_secs 900 \
+  --min_usd_cents 100
+```
+
+Verify the oracle asset shape against the specific Reflector contract. Reflector runs separate DEX, CEX and FX feeds; confirm which one lists the asset you use.
+
+### 2. Web app
+
+```bash
+cd apps/web
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+Open `http://localhost:3000`.
+
+Keep `TULAY_DEMO=1` and `NEXT_PUBLIC_TULAY_DEMO=1` until the live credentials and Day 1 gates are cleared.
+
+---
+
+## 90-second demo script
+
+1. **Landing page** — “Send USDC home. They cash out in pesos.”
+2. **Sender** — use the demo wallet. The default is a 300 USDC escrow with three tranches: tuition, groceries/utilities, and a final tuition tranche.
+3. **Lock** — Face ID prompt (simulated, labeled). The escrow card appears with a contract ID, total, and milestones.
+4. **Release** — release the first tranche. The receipt card shows the Reflector-shaped FX receipt, oracle decimals, tick time, and the QR Ph rail.
+5. **Recipient** — open the cash-out page. The demo Maya QR and PHP 17,250 are prefilled.
+6. **Quote** — show the 57.50 PHP/USD rate, 300 USDC settlement, and 120-second quote.
+7. **Cash out** — show the four-step settlement timeline and the simulated PHP receipt.
+8. **Status** — show the honest integration map and the Fystack Stellar probe.
+
+---
+
+## Architecture
+
+```text
+Sender browser
+  Face ID / Touch ID
+        │
+        ▼
+Passkey Kit smart wallet (C...)
+  secp256r1 signer · OpenZeppelin Relayer pays fees
+        │  auth entries bound to the Soroban payload
+        ▼
+TulayBridge contract (Soroban testnet)
+  Reflector SEP-40 lastprice() + staleness check
+  stores one immutable receipt per escrow ID
+        │
+        ▼
+Trustless Work multi-release escrow
+  approver / releaseSigner: sender
+  serviceProvider / receiver: recipient settlement wallet
+  milestones release independently
+        │
+        ▼
+Fystack MPC treasury (subject to Stellar support probe)
+        │  reconciliation / prefund
+        ▼
+Gaian v2 prefunded QR Ph
+  parseQr → quotePrefund → placePrefundedOrder → status
+        │
+        ▼
+Recipient GCash / Maya / QR Ph wallet
+```
+
+### The honest architecture note
+
+**Gaian v2 does not list Stellar as a settlement chain.** Its `ChainID` values cover Ethereum, Optimism, BSC, Polygon, Base, Arbitrum and Solana. Tuláy therefore uses Gaian’s **prefunded** flow: Gaian pays PHP from a prefunded tenant balance, and the Stellar escrow release reconciles against that balance. This is a deliberate bridge, not an on-chain Stellar payout.
+
+**Fystack Stellar support is unconfirmed.** `@fystack/sdk 0.2.0` exposes EVM, Bitcoin, Solana and Tron address types. The status page runs a probe against the sandbox workspace. If no Stellar asset appears, keep the prefund reconciliation path and label the settlement leg clearly.
+
+**XLM/USD is not USD/PHP.** The contract stores a freshness-checked oracle tick; it does not claim to price pesos. The peso reference is the Gaian quote. If Reflector’s FX feed lists PHP, use that feed explicitly and verify the asset.
+
+---
+
+## Repository layout
+
+```text
+.
+├── contracts/
+│   └── tulay-bridge/
+│       ├── Cargo.toml
+│       └── src/
+│           ├── lib.rs        # receipt contract
+│           └── test.rs       # 8 host tests
+├── apps/
+│   └── web/
+│       ├── app/
+│       │   ├── api/remittance/
+│       │   │   ├── create-escrow/route.ts
+│       │   │   ├── quote/route.ts
+│       │   │   ├── release/route.ts
+│       │   │   ├── settle-qr/route.ts
+│       │   │   ├── wallet/route.ts
+│       │   │   ├── receipt/route.ts
+│       │   │   ├── probe-fystack/route.ts
+│       │   │   └── health/route.ts
+│       │   ├── send/page.tsx
+│       │   ├── cashout/page.tsx
+│       │   └── status/page.tsx
+│       ├── components/
+│       └── lib/
+│           ├── escrow.ts     # Trustless Work V2 adapter
+│           ├── gaian.ts      # Gaian prefund flow
+│           ├── fystack.ts    # MPC + Stellar probe
+│           ├── passkey.ts    # server-only relayer
+│           ├── passkey-client.ts
+│           ├── stellar.ts    # receipt read via RPC simulation
+│           └── demo.ts       # deterministic fixtures
+├── Cargo.toml
+├── package.json
+└── README.md
+```
+
+---
+
+## Environment
+
+All secrets are server-side. The browser only receives public configuration. See `apps/web/.env.example` for the full list.
+
+Key switches:
+
+| Variable | Purpose |
+|---|---|
+| `TULAY_DEMO` | `1` = deterministic fixtures; `0` = use live adapters when configured. |
+| `NEXT_PUBLIC_TULAY_DEMO` | Client-side mirror of the demo flag. Keep them in sync. |
+| `TULAY_BRIDGE_CONTRACT_ID` | Deployed `TulayBridge` contract for receipt reads. |
+| `REFLECTOR_ORACLE_CONTRACT_ID` | Oracle used at `init` time. |
+| `STELLAR_PLATFORM_ADDRESS` / `_SECRET` | Funded testnet key that submits Trustless Work XDR. |
+| `TRUSTLESS_WORK_API_KEY` | Must be a **V2 beta** key for `beta.api.trustlesswork.com`. |
+| `GAIAN_API_KEY` / `_SECRET` / `GAIAN_USER_ID` | Gaian prefund flow. |
+| `FYSTACK_API_KEY` / `_SECRET` / `_WORKSPACE_ID` | Fystack MPC custody. |
+| `NEXT_PUBLIC_PASSKEY_WALLET_WASM_HASH` | Canonical Passkey Kit testnet wallet WASM hash. |
+| `OZ_RELAYER_URL` / `OZ_RELAYER_API_KEY` | OpenZeppelin Relayer Channels, server-only. |
+
+---
+
+## Contract
+
+`TulayBridge` is a **receipt and FX-attestation contract**, not an escrow. Trustless Work remains the custody layer.
+
+- `init(admin, oracle_address, oracle_asset, max_staleness_secs, min_usd_cents)`
+  - one-time initialization
+  - `admin.require_auth()` prevents front-running
+- `lock_and_record(sender, recipient, escrow_id, usdc_amount_stroops, payout_rail)`
+  - requires the sender’s authorization
+  - checks positive amount and a USD-cent floor
+  - rejects duplicate escrow IDs
+  - reads Reflector `lastprice()`
+  - rejects stale **and future** ticks
+  - stores `BridgeReceipt` with price, decimals, tick timestamp and ledger time
+  - emits `tulay_lck`
+  - extends the receipt TTL
+- `get_receipt(escrow_id)` / `get_config()`
+
+Tests cover fresh, stale, future, duplicate, below-minimum, zero, unauthorized and config paths.
+
+**Build output:** `target/wasm32v1-none/release/tulay_bridge.wasm` (8,265 bytes optimized; hash `ed91f9de85b8b406db8443a92cd11b72774e0ac51f5c7cec1d571489cd09efd1`).
+
+---
+
+## Day 1 gates (do not skip)
+
+- [ ] Both teammates have a **Stellar Passport builder profile with GitHub connected**; the public repo is linked. Missing profile = automatic disqualification.
+- [ ] Register for the hackathon. The public Rise In page says submissions close **December 20**; the rebuilt PDF says “Dec 21, 10:59 AM PHT”. Treat **December 20** as the hard deadline.
+- [ ] Confirm the Trustless Work key version: V1 (`dev.api`) or V2 beta (`beta.api`). The code is wired for V2.
+- [ ] Run Gaian `createUser()` once, store `GAIAN_USER_ID`, and confirm **prefund billing** on the sandbox tenant.
+- [ ] Run the **Fystack Stellar probe**. Record the exact output in this README.
+- [ ] Confirm the [3-tool ecosystem bonus](https://www.risein.com/programs/build-your-bridge-hackathon) rules: does OpenZeppelin Smart Account Kit qualify, or only Passkey Kit?
+- [ ] Lock the FX reference: Reflector FX PHP (if listed) or the Gaian quote rate.
+- [ ] Verify the canonical Passkey Kit wallet WASM hash against the installed release.
+- [ ] Create the public GitHub repo and push the first commit.
+
+---
+
+## Track positioning
+
+- **Main Build Your Bridge track** — Payments & Remittances category. The angle: most remittance demos stop at the send; Tuláy shows the full lifecycle through milestone escrow to the recipient’s local QR wallet.
+- **Stellar Payments with Fystack & Gaian track** — the stack uses both partner APIs, with Gaian’s prefunded QR Ph rail and a Fystack MPC treasury.
+- **3-tool ecosystem bonus** — the PDF names this bonus and Passkey Kit. Confirm the exact rules with the organizers before putting the bonus in the README or pitch.
+
+The prize pool is small ($1,500 total across both tracks). Treat this as a portfolio and learning sprint, not a bet-the-month deadline.
+
+---
+
+## What is still simulated
+
+- Face ID prompts in demo mode.
+- Escrow deployment/funding.
+- Milestone releases.
+- Gaian quotes and payouts when keys or prefund billing are absent.
+- Fystack wallet creation and settlement.
+- The receipt read from `TulayBridge` until the contract is deployed and configured.
+
+The UI labels every simulated result. Do not remove those labels to make the demo look more live.
+
+---
+
+## Sources
+
+- [Build Your Bridge hackathon — Rise In](https://www.risein.com/programs/build-your-bridge-hackathon)
+- [Trustless Work V2 migration guide](https://docs.trustlesswork.com/trustless-work/v2-en/introduction/developer-resources/migrating-from-version-1)
+- [Gaian v2 developer docs](https://developer.gaian.network/v2/introduction)
+- [Fystack SDK docs](https://docs.fystack.io/quickstart)
+- [Passkey Kit](https://github.com/stellar/passkey-kit)
+- [Reflector docs](https://reflector.network/docs)
+- [SEP-40 specification](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0040.md)

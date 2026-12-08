@@ -1,0 +1,28 @@
+# Rust / Soroban
+target
+.soroban
+.stellar
+
+# Node / Next.js
+node_modules
+apps/web/node_modules
+apps/web/.next
+apps/web/out
+apps/web/.vercel
+*.tsbuildinfo
+
+# Environment and secrets
+.env
+.env.local
+.env.*.local
+apps/web/.env
+apps/web/.env.local
+apps/web/.env.*.local
+# Keep the example files tracked
+!.env.example
+!apps/web/.env.example
+
+# Tooling / local artifacts
+.openchamber
+.DS_Store
+*.log

@@ -1,0 +1,786 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  CircleDollarSign,
+  Copy,
+  Fingerprint,
+  LockKeyhole,
+  Plus,
+  QrCode,
+  ReceiptText,
+  ShieldCheck,
+  Trash2,
+  Wallet,
+} from "lucide-react";
+
+import { Badge, Button, Card, Divider, Field, Input, Spinner, Stat } from "@/components/ui";
+import { FlowSteps } from "@/components/flow-steps";
+import { DEMO_MILESTONES, DEMO_RECIPIENT, DEMO_SENDER } from "@/lib/demo";
+import { formatDate, formatUsdc, shortAddress } from "@/lib/format";
+import type { EscrowView, MilestoneInput, ReceiptView } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+type WalletState = "disconnected" | "connecting" | "connected";
+type BiometricState = "idle" | "checking" | "ok";
+
+const isDemo =
+  process.env.NEXT_PUBLIC_TULAY_DEMO !== "0" ||
+  !process.env.NEXT_PUBLIC_PASSKEY_WALLET_WASM_HASH;
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export function SenderConsole() {
+  const [walletState, setWalletState] = useState<WalletState>("disconnected");
+  const [sender, setSender] = useState("");
+  const [walletError, setWalletError] = useState<string | null>(null);
+
+  const [recipientName, setRecipientName] = useState("Maria Santos");
+  const [recipientAddress, setRecipientAddress] = useState(DEMO_RECIPIENT);
+  const [title, setTitle] = useState("Tuition and family allowance for Maria");
+  const [milestones, setMilestones] =
+    useState<MilestoneInput[]>(DEMO_MILESTONES);
+
+  const [escrow, setEscrow] = useState<EscrowView | null>(null);
+  const [escrowError, setEscrowError] = useState<string | null>(null);
+  const [escrowLoading, setEscrowLoading] = useState(false);
+
+  const [releaseIndex, setReleaseIndex] = useState<number | null>(null);
+  const [released, setReleased] = useState<number[]>([]);
+  const [releaseNotice, setReleaseNotice] = useState<string | null>(null);
+  const [releaseError, setReleaseError] = useState<string | null>(null);
+
+  const [receipt, setReceipt] = useState<ReceiptView | null>(null);
+  const [receiptLoading, setReceiptLoading] = useState(false);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
+
+  const [biometric, setBiometric] = useState<BiometricState>("idle");
+  const [biometricLabel, setBiometricLabel] = useState("Authorize with Face ID");
+
+  const total = useMemo(
+    () => milestones.reduce((sum, milestone) => sum + Number(milestone.amountUsdc || 0), 0),
+    [milestones],
+  );
+
+  async function connectWallet(mode: "create" | "connect" | "demo") {
+    setWalletError(null);
+
+    if (mode === "demo" || isDemo) {
+      setWalletState("connected");
+      setSender(DEMO_SENDER);
+      return;
+    }
+
+    setWalletState("connecting");
+
+    try {
+      const session =
+        mode === "create"
+          ? await (await import("@/lib/passkey-client")).createPasskeyWallet()
+          : await (await import("@/lib/passkey-client")).connectPasskeyWallet();
+
+      setSender(session.contractId);
+      setWalletState("connected");
+    } catch (error) {
+      setWalletState("disconnected");
+      setWalletError(
+        error instanceof Error ? error.message : "Passkey wallet connection failed.",
+      );
+    }
+  }
+
+  async function runBiometric<T>(label: string, action: () => Promise<T>) {
+    setBiometric("checking");
+    setBiometricLabel(label);
+    await sleep(isDemo ? 850 : 250);
+    setBiometric("ok");
+    try {
+      return await action();
+    } finally {
+      await sleep(500);
+      setBiometric("idle");
+      setBiometricLabel("Authorize with Face ID");
+    }
+  }
+
+  function updateMilestone(index: number, patch: Partial<MilestoneInput>) {
+    setMilestones((current) =>
+      current.map((milestone, i) =>
+        i === index ? { ...milestone, ...patch } : milestone,
+      ),
+    );
+  }
+
+  async function createEscrow() {
+    if (!sender) {
+      setEscrowError("Connect the sender wallet first.");
+      return;
+    }
+
+    if (milestones.length === 0 || total <= 0) {
+      setEscrowError("Add at least one milestone with a positive amount.");
+      return;
+    }
+
+    setEscrowLoading(true);
+    setEscrowError(null);
+    setReleaseNotice(null);
+    setReleaseError(null);
+    setReceipt(null);
+
+    try {
+      await runBiometric("Locking the escrow with Face ID…", async () => {
+        const response = await fetch("/api/remittance/create-escrow", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            engagementId: `tulay-${Date.now()}`,
+            title,
+            description:
+              "Passkey-authorized USDC milestone remittance with QR Ph cash-out.",
+            senderContractId: sender,
+            recipientAddress,
+            milestones,
+          }),
+        });
+
+        const payload = (await response.json()) as {
+          ok?: boolean;
+          escrow?: EscrowView;
+          error?: string;
+          hint?: string;
+        };
+
+        if (!response.ok || !payload.escrow) {
+          throw new Error(payload.error ?? payload.hint ?? "Escrow creation failed.");
+        }
+
+        setEscrow(payload.escrow);
+      });
+    } catch (error) {
+      setEscrowError(
+        error instanceof Error ? error.message : "Escrow creation failed.",
+      );
+    } finally {
+      setEscrowLoading(false);
+    }
+  }
+
+  async function releaseMilestone(index: number) {
+    if (!escrow) return;
+
+    setReleaseIndex(index);
+    setReleaseError(null);
+    setReleaseNotice(null);
+
+    try {
+      await runBiometric(
+        `Releasing tranche ${index + 1} with Face ID…`,
+        async () => {
+          const response = await fetch("/api/remittance/release", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contractId: escrow.contractId,
+              milestoneIndex: index,
+              releaseSigner: sender,
+            }),
+          });
+
+          const payload = (await response.json()) as {
+            ok?: boolean;
+            error?: string;
+            hint?: string;
+            requiresSignature?: boolean;
+            unsignedXdr?: string;
+            simulated?: boolean;
+          };
+
+          if (!response.ok || !payload.ok) {
+            throw new Error(payload.error ?? payload.hint ?? "Release failed.");
+          }
+
+          if (payload.requiresSignature) {
+            setReleaseNotice(
+              "Trustless Work built the release XDR. Sign it with the passkey wallet, then submit it through the send-transaction endpoint.",
+            );
+            return;
+          }
+
+          setReleased((current) =>
+            current.includes(index) ? current : [...current, index],
+          );
+          setReleaseNotice(
+            payload.simulated
+              ? "Simulated release complete. The receipt below is demo data."
+              : "Release submitted. Fetching the on-chain receipt…",
+          );
+          await loadReceipt(escrow.engagementId, escrow.totalUsdc);
+        },
+      );
+    } catch (error) {
+      setReleaseError(
+        error instanceof Error ? error.message : "Milestone release failed.",
+      );
+    } finally {
+      setReleaseIndex(null);
+    }
+  }
+
+  async function loadReceipt(escrowId: string, amountUsdc = 300) {
+    setReceiptLoading(true);
+    setReceiptError(null);
+
+    try {
+      const response = await fetch(
+        `/api/remittance/receipt?escrowId=${encodeURIComponent(escrowId)}&amountUsdc=${amountUsdc}`,
+      );
+      const payload = (await response.json()) as {
+        ok?: boolean;
+        receipt?: ReceiptView;
+        error?: string;
+        hint?: string;
+      };
+
+      if (!response.ok || !payload.receipt) {
+        setReceiptError(payload.hint ?? payload.error ?? "No receipt found.");
+        return;
+      }
+
+      setReceipt(payload.receipt);
+    } catch (error) {
+      setReceiptError(
+        error instanceof Error ? error.message : "Could not load the receipt.",
+      );
+    } finally {
+      setReceiptLoading(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16">
+      <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+        <div>
+          <Badge tone="info">Sender side</Badge>
+          <h1 className="mt-5 max-w-2xl font-serif text-4xl leading-tight tracking-[-0.03em] sm:text-5xl">
+            Lock a remittance with Face ID.
+          </h1>
+          <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
+            Connect a passkey smart wallet, split the amount into milestones,
+            and authorize the escrow with a biometric prompt. The sender keeps
+            control of every tranche.
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border bg-card/70 p-4 text-xs text-muted-foreground">
+          <p className="font-semibold text-foreground">
+            {isDemo ? "Demo wallet" : "Live passkey wallet"}
+          </p>
+          <p className="mt-1">
+            {isDemo
+              ? "Simulated Face ID and fixtures. No funds move."
+              : "The relayer submits the smart-wallet transaction; the browser holds the passkey."}
+          </p>
+        </div>
+      </div>
+
+      <FlowSteps
+        className="mt-9"
+        steps={[
+          {
+            label: "Wallet",
+            detail: "Passkey C... account",
+            status: sender ? "done" : "current",
+          },
+          {
+            label: "Milestones",
+            detail: "Tranches and recipient",
+            status: escrow ? "done" : sender ? "current" : "todo",
+          },
+          {
+            label: "Escrow",
+            detail: "Trustless Work lock",
+            status: escrow ? "done" : "todo",
+          },
+          {
+            label: "Receipt",
+            detail: "Reflector-attested FX",
+            status: receipt ? "done" : escrow ? "current" : "todo",
+          },
+        ]}
+      />
+
+      <div className="mt-9 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
+        <div className="space-y-6">
+          <Card className="p-6 sm:p-7">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                  1 · Sender wallet
+                </p>
+                <h2 className="mt-2 font-serif text-2xl">Face ID, not a seed phrase</h2>
+              </div>
+              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <Fingerprint className="h-5 w-5" />
+              </span>
+            </div>
+
+            <div className="mt-5 rounded-2xl border border-border bg-background/60 p-4">
+              {walletState === "connected" ? (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
+                      Smart wallet
+                    </p>
+                    <p className="mt-1 font-mono text-sm text-foreground">
+                      {shortAddress(sender, 8)}
+                    </p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      C... contract account · Passkey Kit
+                    </p>
+                  </div>
+                  <Badge tone="success">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Connected
+                  </Badge>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium text-foreground">
+                      No wallet connected
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {isDemo
+                        ? "Use the demo wallet to run the full flow."
+                        : "Create a new passkey wallet or reconnect an existing one."}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    {isDemo ? (
+                      <Button
+                        size="sm"
+                        onClick={() => connectWallet("demo")}
+                        disabled={walletState === "connecting"}
+                      >
+                        <Wallet className="h-4 w-4" />
+                        Use demo wallet
+                      </Button>
+                    ) : (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => connectWallet("connect")}
+                          disabled={walletState === "connecting"}
+                        >
+                          {walletState === "connecting" ? <Spinner /> : null}
+                          Reconnect
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => connectWallet("create")}
+                          disabled={walletState === "connecting"}
+                        >
+                          <Fingerprint className="h-4 w-4" />
+                          Create passkey
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {walletError ? (
+              <p className="mt-3 flex items-start gap-2 text-xs text-danger">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                {walletError}
+              </p>
+            ) : null}
+          </Card>
+
+          <Card className="p-6 sm:p-7">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                  2 · Recipient and tranches
+                </p>
+                <h2 className="mt-2 font-serif text-2xl">What are you sending?</h2>
+              </div>
+              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent/10 text-accent">
+                <CircleDollarSign className="h-5 w-5" />
+              </span>
+            </div>
+
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <Field label="Recipient name">
+                <Input
+                  value={recipientName}
+                  onChange={(event) => setRecipientName(event.target.value)}
+                  placeholder="Maria Santos"
+                />
+              </Field>
+              <Field label="Recipient Stellar address" hint="G... settlement wallet">
+                <Input
+                  value={recipientAddress}
+                  onChange={(event) => setRecipientAddress(event.target.value)}
+                  placeholder="G..."
+                  className="font-mono text-xs"
+                />
+              </Field>
+            </div>
+
+            <Field label="Escrow title" className="mt-4">
+              <Input
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder="Tuition and family allowance"
+              />
+            </Field>
+
+            <div className="mt-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                  Milestones
+                </p>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    setMilestones((current) => [
+                      ...current,
+                      { description: "New milestone", amountUsdc: 25 },
+                    ])
+                  }
+                >
+                  <Plus className="h-4 w-4" />
+                  Add
+                </Button>
+              </div>
+
+              {milestones.map((milestone, index) => (
+                <div
+                  key={index}
+                  className="grid gap-3 rounded-2xl border border-border bg-background/50 p-3 sm:grid-cols-[1fr_7rem_2.5rem]"
+                >
+                  <Input
+                    value={milestone.description}
+                    onChange={(event) =>
+                      updateMilestone(index, { description: event.target.value })
+                    }
+                    placeholder="Milestone description"
+                    className="h-10 border-transparent bg-transparent px-2"
+                  />
+                  <div className="relative">
+                    <Input
+                      type="number"
+                      min={1}
+                      step="0.01"
+                      value={milestone.amountUsdc}
+                      onChange={(event) =>
+                        updateMilestone(index, {
+                          amountUsdc: Number(event.target.value),
+                        })
+                      }
+                      className="h-10 pr-12 text-right font-mono"
+                    />
+                    <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-semibold uppercase text-muted-foreground">
+                      USDC
+                    </span>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-10 w-10 p-0 text-muted-foreground hover:text-danger"
+                    onClick={() =>
+                      setMilestones((current) =>
+                        current.length === 1
+                          ? current
+                          : current.filter((_, i) => i !== index),
+                      )
+                    }
+                    aria-label={`Remove milestone ${index + 1}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+
+            <Divider className="my-5" />
+
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <Stat
+                label="Escrow total"
+                value={`${formatUsdc(total)} USDC`}
+                detail={`${milestones.length} milestone${milestones.length === 1 ? "" : "s"} · release one at a time`}
+              />
+              <div className="text-right">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                  Indicative PHP
+                </p>
+                <p className="mt-1 font-serif text-2xl">
+                  ₱{formatUsdc(total * 57.5)}
+                </p>
+                <p className="text-[10px] text-muted-foreground">
+                  at the Gaian quote, not a guarantee
+                </p>
+              </div>
+            </div>
+
+            <Button
+              className="mt-6 w-full"
+              size="lg"
+              onClick={createEscrow}
+              disabled={escrowLoading || !sender}
+            >
+              {escrowLoading ? <Spinner /> : <LockKeyhole className="h-4 w-4" />}
+              {escrowLoading ? "Locking escrow…" : "Lock USDC in escrow"}
+              {!escrowLoading ? <ArrowRight className="h-4 w-4" /> : null}
+            </Button>
+
+            {escrowError ? (
+              <p className="mt-3 flex items-start gap-2 text-xs text-danger">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                {escrowError}
+              </p>
+            ) : null}
+          </Card>
+        </div>
+
+        <div className="space-y-6">
+          <Card className="p-6 sm:p-7">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                  Escrow state
+                </p>
+                <h2 className="mt-2 font-serif text-2xl">
+                  {escrow ? "Locked and visible" : "Nothing locked yet"}
+                </h2>
+              </div>
+              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <ShieldCheck className="h-5 w-5" />
+              </span>
+            </div>
+
+            {escrow ? (
+              <div className="mt-5 space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone={escrow.simulated ? "warning" : "success"}>
+                    {escrow.simulated ? "Simulated" : "Live"}
+                  </Badge>
+                  <Badge tone={escrow.status === "funded" ? "success" : "info"}>
+                    {escrow.status.replaceAll("_", " ")}
+                  </Badge>
+                  <button
+                    type="button"
+                    onClick={() => navigator.clipboard?.writeText(escrow.contractId)}
+                    className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-[10px] font-mono text-muted-foreground hover:text-foreground"
+                  >
+                    <Copy className="h-3 w-3" />
+                    {shortAddress(escrow.contractId, 6)}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4 rounded-2xl border border-border bg-background/60 p-4">
+                  <Stat label="Total" value={`${formatUsdc(escrow.totalUsdc)} USDC`} />
+                  <Stat label="Recipient" value={recipientName} detail={shortAddress(escrow.recipient)} />
+                </div>
+
+                <div className="space-y-2.5">
+                  {escrow.milestones.map((milestone) => {
+                    const isReleased = released.includes(milestone.index);
+                    return (
+                      <div
+                        key={milestone.index}
+                        className={cn(
+                          "rounded-2xl border p-3",
+                          isReleased
+                            ? "border-success/25 bg-success/5"
+                            : "border-border bg-card",
+                        )}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-sm font-medium text-foreground">
+                              {milestone.description}
+                            </p>
+                            <p className="mt-1 text-[11px] text-muted-foreground">
+                              Tranche {milestone.index + 1} · {formatUsdc(milestone.amountUsdc)} USDC
+                            </p>
+                          </div>
+                          {isReleased ? (
+                            <Badge tone="success">Released</Badge>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => releaseMilestone(milestone.index)}
+                              disabled={releaseIndex !== null}
+                            >
+                              {releaseIndex === milestone.index ? (
+                                <Spinner />
+                              ) : (
+                                <Fingerprint className="h-3.5 w-3.5" />
+                              )}
+                              Release
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {releaseNotice ? (
+                  <p className="rounded-xl border border-success/20 bg-success/5 p-3 text-xs leading-5 text-success">
+                    {releaseNotice}
+                  </p>
+                ) : null}
+
+                {releaseError ? (
+                  <p className="flex items-start gap-2 rounded-xl border border-danger/20 bg-danger/5 p-3 text-xs leading-5 text-danger">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    {releaseError}
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <div className="mt-5 rounded-2xl border border-dashed border-border bg-background/40 p-6 text-center">
+                <LockKeyhole className="mx-auto h-7 w-7 text-muted-foreground/60" />
+                <p className="mt-3 text-sm font-medium text-foreground">
+                  The escrow will appear here
+                </p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  Connect the wallet, define the tranches, then lock the total.
+                  The sender’s C... account is the approver and release signer.
+                </p>
+              </div>
+            )}
+          </Card>
+
+          <Card className="p-6 sm:p-7">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                  Reflector receipt
+                </p>
+                <h2 className="mt-2 font-serif text-2xl">FX, with a timestamp</h2>
+              </div>
+              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-info/10 text-info">
+                <ReceiptText className="h-5 w-5" />
+              </span>
+            </div>
+
+            {receiptLoading ? (
+              <div className="mt-5 flex items-center gap-2 text-sm text-muted-foreground">
+                <Spinner /> Reading TulayBridge…
+              </div>
+            ) : receipt ? (
+              <div className="mt-5 space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone={receipt.simulated ? "warning" : "success"}>
+                    {receipt.simulated ? "Simulated" : "On-chain"}
+                  </Badge>
+                  <span className="font-mono text-[10px] text-muted-foreground">
+                    {receipt.payoutRail}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                      Amount
+                    </p>
+                    <p className="font-mono">{receipt.usdcAmount} USDC</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                      Oracle tick
+                    </p>
+                    <p className="font-mono">
+                      {formatDate(Number(receipt.oracleTimestamp))}
+                    </p>
+                  </div>
+                </div>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  The receipt stores the oracle price, decimals, tick timestamp
+                  and the ledger time it was recorded. It does not move funds;
+                  Trustless Work is the custody layer.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-5 space-y-3 text-sm text-muted-foreground">
+                <p>
+                  Release a tranche to record a receipt in{" "}
+                  <span className="font-mono text-xs text-foreground">
+                    TulayBridge
+                  </span>
+                  .
+                </p>
+                {receiptError ? (
+                  <p className="rounded-xl border border-border bg-background/50 p-3 text-xs">
+                    {receiptError}
+                  </p>
+                ) : null}
+              </div>
+            )}
+          </Card>
+
+          <div className="rounded-2xl border border-border bg-card/50 p-5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              Next
+            </p>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              After a release, open the{" "}
+              <a href="/cashout" className="font-medium text-foreground underline underline-offset-4">
+                cash-out flow
+              </a>{" "}
+              and scan the demo Maya QR. Gaian will quote PHP, place the
+              prefunded order, and show the settlement timeline.
+            </p>
+            <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
+              <QrCode className="h-4 w-4 text-accent" />
+              Demo QR is prefilled on the next page
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {biometric !== "idle" ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#102a2a]/30 p-5 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-[2rem] border border-border bg-card p-8 text-center shadow-2xl">
+            <div
+              className={cn(
+                "mx-auto flex h-20 w-20 items-center justify-center rounded-full border-4",
+                biometric === "checking"
+                  ? "border-primary/20 border-t-primary"
+                  : "border-success/30 bg-success/10",
+              )}
+            >
+              {biometric === "checking" ? (
+                <Fingerprint className="h-9 w-9 animate-pulse text-primary" />
+              ) : (
+                <CheckCircle2 className="h-9 w-9 text-success" />
+              )}
+            </div>
+            <p className="mt-5 font-serif text-2xl">
+              {biometric === "checking" ? "Checking Face ID" : "Authorized"}
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground">{biometricLabel}</p>
+            {isDemo ? (
+              <Badge tone="warning" className="mt-4">
+                Simulated biometric
+              </Badge>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
