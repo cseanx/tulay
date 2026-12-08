@@ -196,7 +196,14 @@ To test a live smart account, set both demo flags to `0` **and** add at least on
 1. Trustless Work key → `npm run check:trustless`.
 2. Gaian key pair → `npm run bootstrap:gaian` → add `GAIAN_USER_ID` → complete KYC → ask for prefund.
 3. Fystack key pair → `npm run probe:fystack` → record the result.
-4. Add a funded platform signer secret for Trustless Work submissions (testnet only).
+4. Add a funded platform signer secret for Trustless Work submissions (testnet only). The deployed contract already uses the funded `tulay-deployer` identity. To put its secret in `.env.local` without printing it:
+
+   ```powershell
+   $secret = (stellar keys secret tulay-deployer).Trim()
+   Add-Content apps/web/.env.local "STELLAR_PLATFORM_SECRET=$secret"
+   ```
+
+   Or add `STELLAR_PLATFORM_SECRET=...` manually. Never commit `.env.local`.
 5. Set `TULAY_DEMO=0` and `NEXT_PUBLIC_TULAY_DEMO=0`.
 6. Run the two flows again and verify every live result is marked as live, not simulated.
 
