@@ -105,7 +105,9 @@ export const env = {
 export const integrationState = {
   trustlessWork: isDemoMode
     ? ("demo" as const)
-    : trustlessWorkApiKey && env.stellar.platformAddress
+    : trustlessWorkApiKey &&
+        env.stellar.platformAddress &&
+        env.stellar.platformSecret
       ? ("live" as const)
       : ("unconfigured" as const),
   gaian: isDemoMode
