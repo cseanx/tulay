@@ -34,8 +34,8 @@ Built by **RA!N Studio / Systems** for **Stellar Build Your Bridge 2026** — Pa
 | `TulayBridge` Soroban contract | **Deployed on testnet**, initialized with Reflector’s CEX USDC feed. 8/8 host tests pass; a real receipt is recorded. |
 | Next.js demo app | Working in **demo mode**: sender escrow, milestone release, receipt, QR quote, prefunded cash-out. |
 | Trustless Work V2 | **V2 key validated; live multi-release escrow deployed.** Funding pending testnet USDC. |
-| Gaian v2 | Adapter wired for the **prefunded** flow. Needs sandbox keys + a KYC-eligible user. |
-| Fystack | Adapter wired for HMAC and Ed25519. **Stellar support is unconfirmed**; the status page probes for it. Sandbox key validation is pending. |
+| Gaian v2 | Sandbox keys and tenant user created. **PH KYC and prefund billing are pending.** |
+| Fystack | Adapter wired for HMAC and Ed25519. **Ed25519 keypair generated; Fystack dashboard key/workspace and the Stellar probe are pending.** |
 | OpenZeppelin Smart Account Kit | Browser wallet creation wired with the public testnet relayer proxy. |
 | Reflector receipt | Read route wired. Needs a deployed bridge contract + oracle ID. |
 
