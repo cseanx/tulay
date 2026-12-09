@@ -123,8 +123,8 @@ export function CashoutConsole() {
           </h1>
           <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
             Paste a Maya, GCash or QR Ph payload, lock a PHP quote, and watch
-            Gaian move the payout through its prefunded settlement rail. No
-            exchange account. No bank branch.
+            Gaian move the payout through its on-chain Stellar settlement flow.
+            No exchange account. No bank branch.
           </p>
         </div>
         <div className="rounded-2xl border border-border bg-card/70 p-4 text-xs text-muted-foreground">
@@ -154,7 +154,7 @@ export function CashoutConsole() {
           },
           {
             label: "Order",
-            detail: "Gaian prefund",
+            detail: "Gaian on-chain",
             status: payout ? "done" : quote ? "current" : "todo",
           },
           {
@@ -414,13 +414,13 @@ export function CashoutConsole() {
             <div className="mt-3 space-y-3 text-xs leading-5 text-muted-foreground">
               <p className="flex gap-2">
                 <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
-                Gaian quotes PHP, then places a prefunded order. The quote is
-                single-use and expires in about 120 seconds.
+                Gaian quotes PHP, then places an on-chain Stellar order. The
+                quote is single-use and expires in about 120 seconds.
               </p>
               <p className="flex gap-2">
                 <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-                The Stellar escrow release reconciles against the prefunded
-                balance. Gaian does not list Stellar as a settlement chain.
+                Tuláy pays USDC to Gaian’s shared Stellar deposit address,
+                verifies the memo, and Gaian settles PHP to the QR.
               </p>
               <p className="flex gap-2">
                 <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-success" />

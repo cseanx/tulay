@@ -64,7 +64,7 @@ const ARCHITECTURE = [
   {
     step: "04",
     title: "QR Ph cash-out",
-    detail: "The recipient scans a Maya, GCash or QR Ph code. Gaian settles PHP from its prefunded balance.",
+    detail: "The recipient scans a Maya, GCash or QR Ph code. Gaian receives USDC on Stellar and settles PHP to the scanned wallet.",
     icon: QrCode,
   },
 ];
@@ -196,7 +196,7 @@ export default function Home() {
             {
               number: "03",
               title: "Cash out to QR Ph",
-              body: "Released USDC moves to the settlement treasury. Gaian quotes the PHP rate, places the prefunded order, and settles to the scanned wallet.",
+              body: "Released USDC moves to the settlement treasury. Gaian quotes the PHP rate, receives the on-chain Stellar payment, and settles to the scanned wallet.",
               icon: QrCode,
               tone: "text-info",
             },
@@ -330,17 +330,17 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-warning/25 bg-warning/5 p-6">
-            <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-warning">
-              <StatusDot tone="warning" />
+          <div className="rounded-2xl border border-success/25 bg-success/5 p-6">
+            <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-success">
+              <StatusDot tone="success" />
               Architecture note
             </p>
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              Gaian v2 does not list Stellar as a settlement chain, so Tuláy
-              uses Gaian’s prefunded flow. The Stellar escrow release reconciles
-              against the prefunded balance. Fystack’s sandbox does support
-              Stellar: its MPC wallet has a USDC trustline and received a live
-              payout.
+              Gaian v2 supports Stellar on its standard on-chain flow
+              (chainId 148). Tuláy quotes the PHP rate, pays USDC to Gaian’s
+              shared Stellar deposit address, verifies the memo, and Gaian
+              settles PHP. No prefund is required. Fystack’s sandbox also holds
+              Stellar USDC in its MPC wallet.
             </p>
           </div>
         </div>
@@ -497,7 +497,7 @@ function HeroVisual() {
               <div className="mt-3 flex items-center justify-between text-[9px] text-white/70">
                 <span>Maya · •••• 1234</span>
                 <span className="rounded-full bg-white/10 px-2 py-1">
-                  Prefunded
+                  On-chain
                 </span>
               </div>
             </div>
@@ -516,7 +516,7 @@ function HeroVisual() {
                 PHP 17,250 settled
               </p>
               <p className="text-[9px] text-muted-foreground">
-                Gaian · prefunded QR Ph
+                Gaian · on-chain Stellar
               </p>
             </div>
           </div>

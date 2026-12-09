@@ -30,8 +30,8 @@ const INTEGRATIONS = [
     key: "gaian",
     name: "Gaian",
     state: integrationState.gaian,
-    detail: "Prefunded QR Ph · sandbox.gaian.network",
-    note: "PH KYC is APPROVED. Prefund billing is still disabled on the tenant; Gaian must enable it. The prefunded flow is the bridge, not an on-chain Stellar payout.",
+    detail: "On-chain Stellar QR Ph · sandbox.gaian.network",
+    note: "Standard on-chain Stellar settlement is live: ₱1,000 → 15.963 USDC, payment verified, order completed. Prefund is not required.",
   },
   {
     key: "fystack",
@@ -72,11 +72,11 @@ const GATES = [
     label: "Done",
   },
   {
-    title: "Gaian prefund billing",
+    title: "Gaian on-chain settlement",
     detail:
-      "PH KYC is APPROVED. Prefund billing is not self-serve; Gaian must enable it on the sandbox tenant. Contact tech@gaian.network, info@gaian.network or @faynguyen071.",
-    tone: "warning" as const,
-    label: "Pending",
+      "PH KYC is APPROVED. The standard Stellar flow is live: ₱1,000 → 15.963 USDC, payment verified, order completed. Prefund is not needed.",
+    tone: "success" as const,
+    label: "Done",
   },
   {
     title: "Fystack Stellar settlement",

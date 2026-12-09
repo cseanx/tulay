@@ -104,7 +104,7 @@ Ask Trustless Work only this follow-up:
 
 ---
 
-## 2. Gaian — QR Ph sandbox keys and prefund
+## 2. Gaian — QR Ph sandbox keys and on-chain Stellar settlement
 
 ### Create the keys
 
@@ -120,10 +120,14 @@ Ask Trustless Work only this follow-up:
 GAIAN_API_KEY=your_public_key
 GAIAN_API_SECRET=your_signing_secret
 GAIAN_ENV=sandbox
-GAIAN_SETTLEMENT_MODE=prefund
+GAIAN_SETTLEMENT_MODE=onchain
+GAIAN_STELLAR_CHAIN_ID=148
 GAIAN_COUNTRY=PH
 GAIAN_SETTLEMENT_CURRENCY=USDC
+STELLAR_HORIZON_URL=https://horizon-testnet.stellar.org
 ```
+
+The payer (`STELLAR_PLATFORM_SECRET` / `STELLAR_PLATFORM_ADDRESS`) must hold testnet USDC and enough XLM for fees. It is the `fromAddress` on every quote and it signs the encoded Stellar payment.
 
 ### Create the Gaian user
 
@@ -146,31 +150,45 @@ GAIAN_USER_ID=the_printed_id
 
 **Current sandbox status:** PH KYC is **APPROVED** across all markets. No new KYC link is needed.
 
-### Enable prefund
+### Run the on-chain flow
 
-Gaian’s prefund order endpoint requires the tenant to be on the **prefund billing model**. It is not self-serve and there is no toggle in the Client Admin portal. Gaian must enable it on the tenant.
+No prefund is needed. Gaian’s standard flow supports Stellar with `chainId: 148`, `settlementCurrency: "USDC"` and a `G...` payer:
 
-Contact Gaian:
+```text
+parseQr(qrString)
+  → quote({ chainId: 148, settlementCurrency: "USDC", fromAddress: <platform G...> })
+  → placeOrder({ quoteId })           // returns depositAddress, memo, encodedTransaction
+  → sign the Stellar USDC payment with the platform key
+  → submit to Horizon
+  → verifyOrder({ orderId, transactionHash })
+  → getOrderStatus({ orderId })       // processing → completed
+```
 
-- **Email:** `tech@gaian.network`, `info@gaian.network`
-- **Telegram:** `@faynguyen071`
-- **Hackathon partner channel:** ask the Gaian contact there as well; that is usually fastest during the event.
+The app implements exactly this in `apps/web/lib/gaian.ts`; the API route `POST /api/remittance/settle-qr` calls `settleQr()` and the server signs with `STELLAR_PLATFORM_SECRET`. The quote is single-use and expires in about 120 seconds, so quote and pay in one request.
 
-Send this:
+**Live sandbox proof (9 Dec 2026):**
 
-> **Subject:** Enable prefund billing — Tuláy sandbox tenant
->
-> Hi Gaian team,
->
-> Please enable prefund billing on our sandbox tenant for Tuláy (Stellar Build Your Bridge 2026, Fystack & Gaian track). Our `GAIAN_USER_ID` is `<the user id>` and PH KYC is **APPROVED**.
->
-> We need `POST /api/v2/quote/prefund`, `POST /api/v2/orders/prefund`, and `GET /api/v2/organization/me/balance` for a USDC-to-PHP QR Ph remittance demo. The balance endpoint currently returns `organization isn't prefund type`.
->
-> Please also confirm how the sandbox prefund balance is funded and whether any agreement or KYB step is required.
+| Item | Result |
+|---|---|
+| QR | PH / QR Ph / GCash / InstaPay |
+| Amount | ₱1,000 |
+| Settlement | **15.9631354 USDC** |
+| FX rate | **63.5840 PHP/USDC** |
+| Quote ID | `fa4524b1-61a6-41bb-9cee-b8a03082e808` |
+| Order ID | `f35f855d-82f3-40f8-be1c-e4c0e966e725` |
+| Gaian deposit address | `GCE3JK7N6WXBDEHGL3NCNPWAW7CWKFTZRIBQG4BFPHXAS6WIST2PWRUD` |
+| Memo | `e4c0e966e725` |
+| Payment tx | [`860a7b0c…d494c`](https://stellar.expert/explorer/testnet/tx/860a7b0cbea3544d726a42a87ca8fe1699616c96d919f5390795739d5dad494c) |
+| Verify | `verified` — “verified and dispatched” |
+| Order status | `processing` → **`completed`** |
 
-Once enabled, `getOrganizationBalance` will return a balance and the live quote/order flow can run. Run `npm run bootstrap:gaian` again to confirm; it now prints the exact request if prefund is still off.
+> **Prefund is optional.** It is useful only if you want to pay PHP from a tenant balance without an on-chain transfer. It is a per-tenant billing model that Gaian must enable; it is not a self-serve toggle. The app keeps `GAIAN_SETTLEMENT_MODE=prefund` as a fallback, but the default and the proven path is `onchain`.
 
-> **Why prefund?** Gaian v2 does not list Stellar in its `chainId` set. The prefund flow is the intended bridge: Gaian pays PHP from the tenant balance, and the Stellar escrow release reconciles against that balance.
+**Route proof:** `POST /api/remittance/settle-qr` ran the same flow with `TULAY_DEMO=0` for ₱100 → **1.8086311 USDC** (order `e0b352c8-beba-4989-acab-a3a7d42516d3`, payment [`ec5cca13…da1373`](https://stellar.expert/explorer/testnet/tx/ec5cca130498fcc7e0c89581c40c1385298e530d9278eaa38b768bd655da1373)). It returned `ok: true`, `simulated: false`, status `completed`.
+
+Gaian reuses a shared deposit address in sandbox; the `memo` identifies the order. Always use the `depositAddress` and `memo` returned for that order, never hardcoded values.
+
+The platform secret is **server-side only**. For production, replace the hot key with a relayer or an HSM-backed signer; do not ship `STELLAR_PLATFORM_SECRET` to the browser.
 
 ---
 
@@ -263,7 +281,7 @@ The wallet first exposed XLM only. To activate USDC:
 
 If the asset catalog in a new workspace does not show Stellar USDC, use the asset request flow or contact Fystack support:
 
-- **If it finds no Stellar:** do not claim Fystack holds Stellar USDC. Keep the prefund reconciliation path and label the settlement leg. Send the output to Fystack support and ask:
+- **If it finds no Stellar:** do not claim Fystack holds Stellar USDC. Keep the platform-treasury settlement leg and label it. Send the output to Fystack support and ask:
 
 > We’re building a Stellar USDC remittance demo. The TypeScript SDK (`@fystack/sdk 0.2.0`) exposes EVM, Bitcoin, Solana and Tron address types. Does the hosted platform support Stellar MPC wallets and USDC on Stellar? If yes, what network id and withdrawal parameters should we use? If no, is there a recommended Stellar settlement pattern?
 
@@ -296,8 +314,8 @@ To test a live smart account, set both demo flags to `0` **and** add at least on
 | Credential | Unlocks | Still simulated without it |
 |---|---|---|
 | `TRUSTLESS_WORK_API_KEY` | Real V2 escrow deploy/fund | Escrow fixtures |
-| `GAIAN_API_KEY` + `GAIAN_API_SECRET` + `GAIAN_USER_ID` | Real parse/quote/order | QR quote and PHP payout |
-| Gaian prefund enabled | Real prefunded orders and balance | Order placement (quotes may still work) |
+| `GAIAN_API_KEY` + `GAIAN_API_SECRET` + `GAIAN_USER_ID` | Real QR parse, quote and PHP payout on the on-chain Stellar flow | QR quote and PHP payout |
+| Funded `STELLAR_PLATFORM_SECRET` with USDC + XLM | Signs and broadcasts the Gaian Stellar payment | Order placement (quotes may still work) |
 | `FYSTACK_API_KEY` + workspace + HMAC secret or Ed25519 private key | Real MPC wallet and probe | Treasury/settlement |
 | Smart Account Kit defaults | Real `C...` smart account creation | Demo wallet button |
 
@@ -306,7 +324,7 @@ To test a live smart account, set both demo flags to `0` **and** add at least on
 ## 6. The shortest path to a live demo
 
 1. Trustless Work key → `npm run check:trustless`.
-2. Gaian key pair → `npm run bootstrap:gaian` → add `GAIAN_USER_ID` → PH KYC is approved → ask Gaian to enable prefund.
+2. Gaian key pair → `npm run bootstrap:gaian` → add `GAIAN_USER_ID` → confirm PH KYC is approved. On-chain Stellar settlement works with no prefund.
 3. Fystack key pair → `npm run probe:fystack` → record the result.
 4. Add a funded platform signer secret for Trustless Work submissions (testnet only). The deployed contract already uses the funded `tulay-deployer` identity. To put its secret in `.env.local` without printing it:
 

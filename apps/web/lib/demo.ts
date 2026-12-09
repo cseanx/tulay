@@ -110,7 +110,7 @@ export function demoPayout(amountPhp: number): PayoutView {
     steps: [
       { key: "parsed", label: "QR decoded", status: "done" },
       { key: "quoted", label: "PHP rate locked", status: "done" },
-      { key: "ordered", label: "Prefunded order placed", status: "done" },
+      { key: "ordered", label: "Gaian order placed", status: "done" },
       { key: "settled", label: "PHP settled to wallet", status: "done" },
     ],
   };

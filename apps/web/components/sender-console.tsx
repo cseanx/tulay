@@ -748,8 +748,8 @@ export function SenderConsole() {
               <a href="/cashout" className="font-medium text-foreground underline underline-offset-4">
                 cash-out flow
               </a>{" "}
-              and scan the demo Maya QR. Gaian will quote PHP, place the
-              prefunded order, and show the settlement timeline.
+              and scan the demo Maya QR. Gaian will quote PHP, take the
+              on-chain Stellar payment, and show the settlement timeline.
             </p>
             <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
               <QrCode className="h-4 w-4 text-accent" />

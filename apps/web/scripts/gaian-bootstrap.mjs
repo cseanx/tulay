@@ -62,12 +62,12 @@ try {
   console.log(JSON.stringify(balance.data, null, 2));
 } catch (error) {
   console.log("");
-  console.log("Prefund: NOT ENABLED");
+  console.log("Prefund: NOT ENABLED (optional)");
   console.log(
-    "Gaian must enable the prefund billing model on this sandbox tenant. It is not a self-serve toggle.",
+    "The default on-chain Stellar flow does not need prefund. Gaian only enables prefund billing per tenant, and it is not a self-serve toggle.",
   );
   console.log("");
-  console.log("Send this to Gaian:");
+  console.log("If you specifically want prefund billing, send this to Gaian:");
   console.log("  Email: tech@gaian.network, info@gaian.network");
   console.log("  Telegram: @faynguyen071");
   console.log("  Subject: Enable prefund billing — Tuláy sandbox tenant");
@@ -100,7 +100,9 @@ if (phStatus === "APPROVED" || phStatus === "PENDING") {
 }
 
 if (prefundEnabled) {
-  console.log("Gaian prefund is enabled. The live quote/order flow can run.");
+  console.log("Gaian prefund is enabled. Both prefund and on-chain flows can run.");
 } else {
-  console.log("Blocked only on Gaian prefund enablement.");
+  console.log(
+    "On-chain Stellar settlement is ready. Prefund is optional and not a blocker.",
+  );
 }

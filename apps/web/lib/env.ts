@@ -52,6 +52,12 @@ export const env = {
   stellar: {
     network: isTestnet ? "testnet" : "public",
     rpcUrl: read("STELLAR_RPC_URL", "https://soroban-testnet.stellar.org"),
+    horizonUrl: read(
+      "STELLAR_HORIZON_URL",
+      isTestnet
+        ? "https://horizon-testnet.stellar.org"
+        : "https://horizon.stellar.org",
+    ),
     networkPassphrase: isTestnet ? Networks.TESTNET : Networks.PUBLIC,
     bridgeContractId: read(
       "TULAY_BRIDGE_CONTRACT_ID",
@@ -91,7 +97,11 @@ export const env = {
     userId: gaianUserId,
     environment: read("GAIAN_ENV", "sandbox") === "production" ? "production" : "sandbox",
     country: read("GAIAN_COUNTRY", "PH"),
-    settlementMode: read("GAIAN_SETTLEMENT_MODE", "prefund"),
+    settlementMode:
+      read("GAIAN_SETTLEMENT_MODE", "onchain") === "prefund"
+        ? ("prefund" as const)
+        : ("onchain" as const),
+    chainId: Number(read("GAIAN_STELLAR_CHAIN_ID", "148")),
     settlementCurrency: read("GAIAN_SETTLEMENT_CURRENCY", "USDC"),
     sandboxFallback: read("GAIAN_SANDBOX_FALLBACK", "1") === "1",
   },

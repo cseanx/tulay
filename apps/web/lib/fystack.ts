@@ -167,7 +167,7 @@ export async function probeStellarSupport(walletId?: string) {
       : "No Stellar/XLM asset or Stellar address type was found in the Fystack wallet assets.",
     recommendation: supported
       ? "Confirm the deposit address and network id with Fystack before sending escrow USDC to it."
-      : "Confirm Stellar support with Fystack. Until then, keep the Gaian prefund reconciliation path and label the settlement leg as simulated or off-chain.",
+      : "Confirm Stellar support with Fystack. Until then, keep the platform-treasury settlement leg and label it as simulated or off-chain.",
   };
 }
 
