@@ -1,4 +1,10 @@
+import {
+  DEFAULT_CORRIDOR,
+  corridorConfig,
+  type CorridorCode,
+} from "./format";
 import type {
+  BridgeReceiptSummary,
   EscrowView,
   PayoutView,
   QuoteView,
@@ -24,18 +30,61 @@ export const DEMO_QR =
   "351CENTURY6006MAKATI62560014com.paymaya.qr0522WDCgPhz9nBDmiwXCC47XLe0708222859336304E411";
 
 export const DEMO_MILESTONES = [
-  { description: "Tuition — first tranche", amountUsdc: 150 },
-  { description: "Groceries and utilities", amountUsdc: 100 },
-  { description: "Tuition — final tranche", amountUsdc: 50 },
+  { description: "Family support — first tranche", amountUsdc: 150 },
+  { description: "Living costs and utilities", amountUsdc: 100 },
+  { description: "Education — final tranche", amountUsdc: 50 },
 ];
+
+/** Deterministic non-cryptographic hash so demo IDs never look like live hashes. */
+function demoHash(seed: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  const out: string[] = [];
+  const length = Math.max(1, seed.length);
+
+  for (let i = 0; i < 64; i++) {
+    const ch = seed.charCodeAt(i % length);
+    h1 = Math.imul(h1 ^ ch, 16_777_619) >>> 0;
+    h2 = Math.imul(h2 ^ (ch + i), 2_246_822_519) >>> 0;
+    const nibble = ((h1 ^ (h2 >>> (i % 24))) >>> (i % 28)) & 0xf;
+    out.push(nibble.toString(16));
+  }
+
+  return out.join("");
+}
+
+function demoReference(prefix: string, seed: string): string {
+  return `${prefix}_${demoHash(seed).slice(0, 24)}`;
+}
+
+export function demoBridgeReceipt(
+  escrowId: string,
+  corridor: CorridorCode = DEFAULT_CORRIDOR,
+): BridgeReceiptSummary {
+  return {
+    receiptId: escrowId,
+    escrowId,
+    txHash: `sim_${demoHash(`receipt:${escrowId}`).slice(0, 56)}`,
+    explorerUrl: null,
+    eventTopic: "tulay_lck",
+    payoutRail: corridorConfig(corridor).payoutRail,
+    simulated: true,
+    recordedAt: new Date().toISOString(),
+    ledger: 0,
+    oraclePrice: "100000000000000",
+    oracleDecimals: 14,
+  };
+}
 
 export function demoEscrow(input?: {
   title?: string;
   engagementId?: string;
   sender?: string;
   recipient?: string;
+  corridor?: CorridorCode;
   milestones?: Array<{ description: string; amountUsdc: number }>;
 }): EscrowView {
+  const corridor = input?.corridor ?? DEFAULT_CORRIDOR;
   const milestones = (input?.milestones ?? DEMO_MILESTONES).map(
     (milestone, index) => ({
       index,
@@ -47,71 +96,96 @@ export function demoEscrow(input?: {
   );
 
   const totalUsdc = milestones.reduce((sum, m) => sum + m.amountUsdc, 0);
+  const engagementId = input?.engagementId ?? "tulay-demo-001";
 
   return {
-    engagementId: input?.engagementId ?? "tulay-demo-001",
+    engagementId,
     contractId: DEMO_ESCROW_CONTRACT,
-    title: input?.title ?? "Tuition and family allowance for Maria",
+    title: input?.title ?? "Family support and education for Maria",
     description:
-      "Passkey-authorized USDC locked in a milestone escrow. Each tranche settles independently and cashes out to QR Ph.",
+      "Passkey-authorized USDC milestone settlement with multi-corridor QR cash-out.",
     sender: input?.sender ?? DEMO_SENDER,
     recipient: input?.recipient ?? DEMO_RECIPIENT,
     approver: DEMO_PLATFORM,
     totalUsdc,
     milestones,
     status: "funded",
-    createdAt: "2026-12-08T09:30:00.000Z",
+    createdAt: "2026-12-09T09:30:00.000Z",
     simulated: true,
+    corridor,
     deployTxHash:
       "7c1e5b1a4cf0e0e8a2d1d8b5b9e4b0b7f4b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5",
     fundTxHash:
       "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    bridgeReceipt: demoBridgeReceipt(engagementId, corridor),
   };
 }
 
-export function demoQuote(amountPhp: number): QuoteView {
-  const safeAmount = Number.isFinite(amountPhp) && amountPhp > 0 ? amountPhp : 17250;
-  const settlement = safeAmount / DEMO_RATE;
+export function demoQuote(
+  amountLocal: number,
+  corridor: CorridorCode = DEFAULT_CORRIDOR,
+): QuoteView {
+  const config = corridorConfig(corridor);
+  const safeAmount =
+    Number.isFinite(amountLocal) && amountLocal > 0
+      ? amountLocal
+      : config.demoAmount;
+  const settlement = safeAmount / config.indicativeRate;
 
   return {
-    quoteId: `qt_demo_${Math.round(safeAmount)}`,
+    quoteId: demoReference("qt_demo", `${corridor}:${safeAmount}`),
+    corridor,
     fiatAmount: safeAmount,
-    fiatCurrency: "PHP",
+    fiatCurrency: config.currency,
     settlementAmount: settlement.toFixed(2),
     settlementCurrency: "USDC",
-    exchangeRate: DEMO_RATE.toFixed(4),
+    exchangeRate: config.indicativeRate.toFixed(4),
     protocolFeeUsd: "1.50",
     expiresAt: new Date(Date.now() + 120_000).toISOString(),
     qrInfo: {
-      beneficiaryName: "Maria Santos",
-      qrProvider: "Maya",
-      accountNumber: "•••• 1234",
-      country: "PH",
+      beneficiaryName: config.beneficiary,
+      qrProvider: config.provider,
+      accountNumber: `•••• ${config.code}`,
+      country: config.country,
     },
     simulated: true,
   };
 }
 
-export function demoPayout(amountPhp: number): PayoutView {
-  const quote = demoQuote(amountPhp);
+export function demoPayout(
+  amountLocal: number,
+  corridor: CorridorCode = DEFAULT_CORRIDOR,
+): PayoutView {
+  const config = corridorConfig(corridor);
+  const quote = demoQuote(amountLocal, corridor);
 
   return {
-    payoutId: `payout_demo_${Math.round(quote.fiatAmount)}`,
-    orderId: `ord_demo_${Math.round(quote.fiatAmount)}`,
+    payoutId: demoReference("payout_demo", `${corridor}:${quote.fiatAmount}`),
+    orderId: demoReference("ord_demo", `${corridor}:${quote.fiatAmount}`),
+    corridor,
     status: "20",
-    statusLabel: "COMPLETED",
+    statusLabel: "SIMULATED SANDBOX",
     completed: true,
-    phpAmount: quote.fiatAmount.toFixed(2),
+    localAmount: quote.fiatAmount.toFixed(2),
+    localCurrency: config.currency,
     fxRate: quote.exchangeRate,
     settlementAmount: quote.settlementAmount,
     settlementCurrency: "USDC",
-    merchantOrBankName: "Maria Santos · Maya",
+    merchantOrBankName: `${config.beneficiary} · ${config.provider}`,
     simulated: true,
     steps: [
       { key: "parsed", label: "QR decoded", status: "done" },
-      { key: "quoted", label: "PHP rate locked", status: "done" },
+      {
+        key: "quoted",
+        label: `${config.currency} rate locked`,
+        status: "done",
+      },
       { key: "ordered", label: "Gaian order placed", status: "done" },
-      { key: "settled", label: "PHP settled to wallet", status: "done" },
+      {
+        key: "settled",
+        label: `${config.currency} settled to wallet`,
+        status: "done",
+      },
     ],
   };
 }
@@ -119,12 +193,15 @@ export function demoPayout(amountPhp: number): PayoutView {
 export function demoReceipt(
   escrowId?: string,
   amountUsdc = 300,
+  corridor: CorridorCode = DEFAULT_CORRIDOR,
 ): ReceiptView {
+  const config = corridorConfig(corridor);
   const safeAmount =
     Number.isFinite(amountUsdc) && amountUsdc > 0 ? amountUsdc : 300;
+  const resolvedEscrowId = escrowId ?? "tulay-demo-001";
 
   return {
-    escrowId: escrowId ?? "tulay-demo-001",
+    escrowId: resolvedEscrowId,
     sender: DEMO_SENDER,
     recipient: DEMO_RECIPIENT,
     usdcAmountStroops: String(Math.round(safeAmount * 10_000_000)),
@@ -133,8 +210,19 @@ export function demoReceipt(
     oracleDecimals: 14,
     oracleTimestamp: "1796722100",
     recordedAt: "1796722200",
-    payoutRail: "QRPH",
+    payoutRail: config.payoutRail,
     simulated: true,
+    corridor,
+    localAmount: (safeAmount * config.indicativeRate).toFixed(2),
+    localCurrency: config.currency,
+    txHash: `sim_${demoHash(`receipt:${resolvedEscrowId}`).slice(0, 56)}`,
+    explorerUrl: null,
+    eventTopic: "tulay_lck",
+    oracleSource: "Reflector SEP-40",
+    fystackSettlementId: demoReference(
+      "fst_sim",
+      `${resolvedEscrowId}:0`,
+    ),
   };
 }
 
@@ -146,12 +234,24 @@ export function demoWalletSubmission() {
   };
 }
 
-export function demoRelease() {
+export function demoRelease(input?: {
+  escrowId?: string;
+  milestoneIndex?: number;
+  amountUsdc?: number;
+}) {
+  const escrowId = input?.escrowId ?? "tulay-demo-001";
+  const milestoneIndex = input?.milestoneIndex ?? 0;
+
   return {
     success: true as const,
-    txHash:
-      "9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a0",
+    txHash: `sim_${demoHash(`release:${escrowId}:${milestoneIndex}`).slice(0, 56)}`,
     releasedAt: new Date().toISOString(),
+    fystackSettlementId: demoReference(
+      "fst_sim",
+      `${escrowId}:${milestoneIndex}`,
+    ),
+    custodyStatus: "SIMULATED SANDBOX",
+    treasuryUsdc: 9.97,
     simulated: true as const,
   };
 }

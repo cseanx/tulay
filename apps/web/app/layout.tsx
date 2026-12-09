@@ -5,11 +5,11 @@ import { SiteFooter, SiteHeader } from "@/components/chrome";
 
 export const metadata: Metadata = {
   title: {
-    default: "Tuláy — USDC remittances, cashed out to QR Ph",
+    default: "Tuláy — borderless QR settlement on Stellar",
     template: "%s · Tuláy",
   },
   description:
-    "A seedless USDC remittance bridge on Stellar: Passkey Kit smart wallets, Trustless Work milestone escrow, Reflector FX, Fystack MPC and Gaian QR Ph cash-out.",
+    "A borderless programmable cross-border QR settlement protocol on Stellar & Soroban: OpenZeppelin smart accounts, Trustless Work milestone escrow, Reflector SEP-40 receipts, Fystack MPC custody, and Gaian multi-corridor payouts. QR Ph live; VietQR, PromptPay and Pix ready.",
   applicationName: "Tuláy",
 };
 

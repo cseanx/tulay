@@ -30,8 +30,8 @@ const INTEGRATIONS = [
     key: "gaian",
     name: "Gaian",
     state: integrationState.gaian,
-    detail: "On-chain Stellar QR Ph · sandbox.gaian.network",
-    note: "Standard on-chain Stellar settlement is live: ₱1,000 → 15.963 USDC, payment verified, order completed. Prefund is not required.",
+    detail: "Multi-corridor QR · sandbox.gaian.network",
+    note: "QR Ph is live on the standard on-chain Stellar flow: ₱1,000 → 15.963 USDC, payment verified, order completed. VietQR, PromptPay and Pix are wired as ready corridors. Prefund is not required.",
   },
   {
     key: "fystack",
@@ -72,9 +72,9 @@ const GATES = [
     label: "Done",
   },
   {
-    title: "Gaian on-chain settlement",
+    title: "Gaian multi-corridor settlement",
     detail:
-      "PH KYC is APPROVED. The standard Stellar flow is live: ₱1,000 → 15.963 USDC, payment verified, order completed. Prefund is not needed.",
+      "PH KYC is APPROVED. QR Ph is live on the standard Stellar flow; VietQR, PromptPay and Pix share the same quote → order → settle path. Prefund is not needed.",
     tone: "success" as const,
     label: "Done",
   },
@@ -95,7 +95,7 @@ const GATES = [
   {
     title: "FX reference",
     detail:
-      "Lock the product decision: Reflector’s FX feed for PHP (if listed) or the Gaian quote rate as the peso reference. Do not call XLM/USD a PHP rate.",
+      "Reflector supplies the SEP-40 USD tick; Gaian supplies the corridor FX quote (PHP, VND, THB, BRL). Do not call XLM/USD a local fiat rate.",
     tone: "info" as const,
     label: "Decide",
   },
@@ -238,9 +238,10 @@ export default function StatusPage() {
           </p>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">
             If a live rail is unavailable, the app returns a deterministic
-            fixture tagged <span className="font-mono text-xs">simulated: true</span>{" "}
-            and shows it in the UI. Demo Day never presents a simulation as a
-            real payout.
+            fixture tagged{" "}
+            <span className="font-mono text-xs">SIMULATED SANDBOX</span> and
+            shows it in the UI. Demo Day never presents a simulation as a real
+            payout.
           </p>
         </div>
       </section>

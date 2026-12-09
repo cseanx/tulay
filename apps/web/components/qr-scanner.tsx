@@ -8,9 +8,11 @@ import { Button } from "@/components/ui";
 export function QrScanner({
   onScan,
   onClose,
+  railLabel = "national QR",
 }: {
   onScan: (value: string) => void;
   onClose?: () => void;
+  railLabel?: string;
 }) {
   const [active, setActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +84,8 @@ export function QrScanner({
           {active ? "Stop camera" : "Scan with camera"}
         </Button>
         <span className="text-[11px] text-muted-foreground">
-          Uses the rear camera. No image leaves the browser.
+          Point the rear camera at the {railLabel} code. No image leaves the
+          browser.
         </span>
       </div>
 

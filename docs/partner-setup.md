@@ -122,12 +122,15 @@ GAIAN_API_SECRET=your_signing_secret
 GAIAN_ENV=sandbox
 GAIAN_SETTLEMENT_MODE=onchain
 GAIAN_STELLAR_CHAIN_ID=148
+GAIAN_DEFAULT_CORRIDOR=PH
 GAIAN_COUNTRY=PH
 GAIAN_SETTLEMENT_CURRENCY=USDC
 STELLAR_HORIZON_URL=https://horizon-testnet.stellar.org
 ```
 
 The payer (`STELLAR_PLATFORM_SECRET` / `STELLAR_PLATFORM_ADDRESS`) must hold testnet USDC and enough XLM for fees. It is the `fromAddress` on every quote and it signs the encoded Stellar payment.
+
+**Corridors:** `PH` (QR Ph, live), `VN` (VietQR), `TH` (PromptPay) and `BR` (Pix) are typed in `apps/web/lib/format.ts`. The quote and settle routes accept `country`, default to `GAIAN_DEFAULT_CORRIDOR`, and pass it into `parseQr` / `quote`. `placePrefundedOrder` only accepts a `quoteId` in the Gaian SDK; the market is already bound by the quote.
 
 ### Create the Gaian user
 
@@ -220,6 +223,7 @@ Copy the `api_secret` shown once and add:
 FYSTACK_API_KEY=your_key
 FYSTACK_API_SECRET=your_secret
 FYSTACK_WORKSPACE_ID=your_workspace_id
+FYSTACK_WALLET_ID=your_stellar_mpc_wallet_id
 FYSTACK_ENV=sandbox
 ```
 
@@ -245,6 +249,7 @@ Then add:
 FYSTACK_API_KEY=your_key
 FYSTACK_PRIVATE_KEY_PATH=C:\Users\sean\.config\fystack\fystack-private.pem
 FYSTACK_WORKSPACE_ID=your_workspace_id
+FYSTACK_WALLET_ID=your_stellar_mpc_wallet_id
 FYSTACK_ENV=sandbox
 ```
 
@@ -256,7 +261,13 @@ For a Vercel deployment, put the private PEM in `FYSTACK_PRIVATE_KEY_PEM` instea
 npm run probe:fystack
 ```
 
-It creates an MPC wallet, waits for it, prints every asset/network, and explicitly says whether a Stellar/XLM asset exists.
+It creates an MPC wallet, waits for it, prints every asset/network, and explicitly says whether a Stellar/XLM asset exists. To check the existing treasury instead of creating a wallet, set `FYSTACK_WALLET_ID` and run:
+
+```bash
+npm run check:fystack-treasury
+```
+
+It prints the Stellar USDC address, balance and `MPC_VERIFIED` / `LIQUIDITY_SHORTFALL` custody status used by the milestone release route.
 
 If it returns **`401 API key not found`**, the value in `FYSTACK_API_KEY` is usually the key’s UUID/list ID, not the API key itself, or the key belongs to a different deployment. The sandbox is **`enterprise-sandbox.fystack.io`**, not `app.fystack.io`. Create a **sandbox** key, copy the actual API key value, and retry. If it returns **`Invalid access sign`**, the private key does not match the public key registered on the key; recreate the key with the matching public PEM.
 

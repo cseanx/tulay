@@ -61,8 +61,9 @@ export function SiteFooter() {
         <div className="space-y-4">
           <Wordmark />
           <p className="max-w-sm text-sm leading-6 text-muted-foreground">
-            Seedless USDC remittances on Stellar, with milestone escrow and
-            QR&nbsp;Ph cash-out in the Philippines.
+            Borderless USDC settlement on Stellar: milestone escrow, Fystack MPC
+            custody, and multi-corridor QR cash-out. QR&nbsp;Ph is live;
+            VietQR, PromptPay and Pix are ready.
           </p>
           <p className="text-xs text-muted-foreground">
             Any simulated result is labeled. Demo Day never presents a

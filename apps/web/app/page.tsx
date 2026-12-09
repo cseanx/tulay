@@ -14,8 +14,14 @@ import {
 } from "lucide-react";
 
 import { Badge, Card, Divider, StatusDot } from "@/components/ui";
+import {
+  CORRIDOR_CODES,
+  CORRIDORS,
+  corridorStatusTone,
+} from "@/lib/format";
 
 const STACK = [
+  "Soroban",
   "Stellar",
   "OpenZeppelin Smart Accounts",
   "Trustless Work",
@@ -26,19 +32,19 @@ const STACK = [
 
 const USE_CASES = [
   {
-    title: "Tuition, in tranches",
-    body: "A parent locks the full school term, then releases tuition only when each enrollment step is confirmed. The student scans the school’s QR to cash out.",
-    tag: "Education",
+    title: "Goal-Protected Family Remittances",
+    body: "A parent locks the full school term, then releases tuition only when each enrollment step is confirmed. The student scans the school’s local QR to settle.",
+    tag: "Family",
   },
   {
-    title: "Family allowance",
-    body: "Groceries, utilities and emergency money are separate milestones. The sender keeps visibility; the recipient keeps dignity and choice.",
-    tag: "Household",
-  },
-  {
-    title: "Freelance milestones",
-    body: "A client in Singapore pays a designer in Cebu against two deliverables. No platform custody, no 5–8% wire fee, no multi-day wait.",
+    title: "Borderless Remote Work & Micro-Grants",
+    body: "A client in Singapore pays a designer in Cebu against two deliverables. Grants release against verified milestones. No platform custody, no 5–8% wire fee.",
     tag: "Work",
+  },
+  {
+    title: "Global QR Merchant Pay",
+    body: "Inventory, logistics and supplier payments settle to a merchant’s national QR rail — QR Ph, VietQR, PromptPay or Pix — one tranche at a time.",
+    tag: "Merchant",
   },
 ];
 
@@ -63,8 +69,8 @@ const ARCHITECTURE = [
   },
   {
     step: "04",
-    title: "QR Ph cash-out",
-    detail: "The recipient scans a Maya, GCash or QR Ph code. Gaian receives USDC on Stellar and settles PHP to the scanned wallet.",
+    title: "Multi-corridor cash-out",
+    detail: "The recipient scans a national QR. Gaian receives USDC on Stellar and settles local currency: QR Ph is live, with VietQR, PromptPay and Pix ready.",
     icon: QrCode,
   },
 ];
@@ -81,11 +87,12 @@ export default function Home() {
             </Badge>
 
             <h1 className="max-w-2xl font-serif text-5xl leading-[0.98] tracking-[-0.03em] text-foreground sm:text-6xl lg:text-7xl">
-              Send USDC <span className="text-muted-foreground">home.</span>
+              Send USDC{" "}
+              <span className="text-muted-foreground">borderless.</span>
               <br />
-              They cash out in{" "}
+              They settle in{" "}
               <span className="relative inline-block text-accent">
-                pesos.
+                local currency.
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 220 14"
@@ -103,9 +110,10 @@ export default function Home() {
             </h1>
 
             <p className="mt-8 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
-              Tuláy is a seedless remittance bridge on Stellar. Lock USDC in a
-              milestone escrow with Face ID, release it tranche by tranche, and
-              let your recipient scan a local QR to receive pesos.
+              Tuláy is a borderless programmable cross-border QR settlement
+              protocol on Stellar &amp; Soroban. Lock USDC in a milestone escrow
+              with Face ID, release it tranche by tranche, and let the recipient
+              scan a national QR — starting with the Philippines’ QR Ph.
             </p>
 
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
@@ -136,7 +144,7 @@ export default function Home() {
               </span>
               <span className="inline-flex items-center gap-2">
                 <Landmark className="h-4 w-4 text-accent" />
-                QR Ph, not a bank queue
+                QR Ph live · VietQR · PromptPay · Pix
               </span>
             </div>
           </div>
@@ -159,6 +167,51 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="mx-auto max-w-6xl px-5 pb-6 sm:px-8">
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          <div>
+            <Badge tone="neutral">Corridors</Badge>
+            <h2 className="mt-4 max-w-xl font-serif text-3xl leading-tight tracking-[-0.02em] sm:text-4xl">
+              One protocol. Four national rails.
+            </h2>
+          </div>
+          <p className="max-w-md text-sm leading-6 text-muted-foreground">
+            QR Ph is the live flagship. VietQR, PromptPay and Pix run through
+            the same quote → order → on-chain settle path, ready for a real
+            rail payload.
+          </p>
+        </div>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {CORRIDOR_CODES.map((code) => {
+            const corridor = CORRIDORS[code];
+            return (
+              <div
+                key={code}
+                className="rounded-2xl border border-border bg-card p-5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-2xl" aria-hidden="true">
+                    {corridor.flag}
+                  </span>
+                  <Badge tone={corridorStatusTone(corridor.status)}>
+                    {corridor.status === "LIVE" ? "Live" : "Ready"}
+                  </Badge>
+                </div>
+                <h3 className="mt-4 font-serif text-xl">{corridor.rail}</h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {corridor.currency} · {corridor.provider}
+                </p>
+                <p className="mt-3 text-[11px] leading-5 text-muted-foreground">
+                  {corridor.status === "LIVE"
+                    ? "Proven on Stellar testnet with a real Gaian order."
+                    : "Wired through the same Gaian v2 router; needs a live rail payload."}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
       <section id="how" className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div>
@@ -172,8 +225,9 @@ export default function Home() {
             </h2>
           </div>
           <p className="max-w-sm text-sm leading-6 text-muted-foreground">
-            The recipient does not need a seed phrase, a crypto exchange, or a
-            bank branch. They need the QR code already in their wallet.
+            One protocol, many national rails. The recipient does not need a
+            seed phrase, a crypto exchange, or a bank branch — just the QR code
+            already in their wallet.
           </p>
         </div>
 
@@ -195,8 +249,8 @@ export default function Home() {
             },
             {
               number: "03",
-              title: "Cash out to QR Ph",
-              body: "Released USDC moves to the settlement treasury. Gaian quotes the PHP rate, receives the on-chain Stellar payment, and settles to the scanned wallet.",
+              title: "Cash out to a local QR",
+              body: "Released USDC moves to the settlement treasury. Gaian quotes the local rate, receives the on-chain Stellar payment, and settles to the scanned national QR.",
               icon: QrCode,
               tone: "text-info",
             },
@@ -315,8 +369,8 @@ export default function Home() {
                 "TulayBridge receipt",
                 "Trustless Work escrow",
                 "Fystack treasury",
-                "Gaian QR Ph",
-                "PHP wallet",
+                "Gaian multi-corridor",
+                "Local wallet",
               ].map((item, index, all) => (
                 <span key={item} className="inline-flex items-center gap-2">
                   <span className="rounded-full border border-border bg-background px-3 py-1.5 text-foreground">
@@ -337,9 +391,10 @@ export default function Home() {
             </p>
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
               Gaian v2 supports Stellar on its standard on-chain flow
-              (chainId 148). Tuláy quotes the PHP rate, pays USDC to Gaian’s
+              (chainId 148). Tuláy quotes the local rate, pays USDC to Gaian’s
               shared Stellar deposit address, verifies the memo, and Gaian
-              settles PHP. No prefund is required. Fystack’s sandbox also holds
+              settles local currency. QR Ph is live; VietQR, PromptPay and Pix
+              are ready. No prefund is required. Fystack’s sandbox also holds
               Stellar USDC in its MPC wallet.
             </p>
           </div>
@@ -356,8 +411,9 @@ export default function Home() {
               </h2>
               <p className="mt-4 max-w-lg text-sm leading-6 text-muted-foreground">
                 The sender demo creates a milestone escrow and releases a
-                tranche. The recipient demo scans a QR, locks a PHP quote, and
-                shows the settlement. Every simulated result is marked.
+                tranche. The recipient demo scans a national QR, locks a local
+                quote, and shows the settlement. Every simulated result is
+                marked.
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">
@@ -450,7 +506,7 @@ function HeroVisual() {
               </span>
             </div>
             <p className="mt-1 text-[10px] text-[#62736e]">
-              ≈ PHP 17,250 at 57.50
+              ≈ PHP 17,250 · QR Ph flagship
             </p>
 
             <div className="mt-5 space-y-2.5">
@@ -490,7 +546,7 @@ function HeroVisual() {
                   <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/60">
                     Cash-out
                   </p>
-                  <p className="mt-1 text-sm font-semibold">Scan to receive PHP</p>
+                  <p className="mt-1 text-sm font-semibold">Scan to settle locally</p>
                 </div>
                 <QrCode className="h-9 w-9 text-[#e4684a]" />
               </div>
@@ -516,7 +572,7 @@ function HeroVisual() {
                 PHP 17,250 settled
               </p>
               <p className="text-[9px] text-muted-foreground">
-                Gaian · on-chain Stellar
+                Gaian · QR Ph · on-chain Stellar
               </p>
             </div>
           </div>

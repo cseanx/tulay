@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { CashoutConsole } from "@/components/cashout-console";
 
 export const metadata: Metadata = {
-  title: "QR Ph cash-out",
+  title: "Multi-corridor QR cash-out",
   description:
-    "Scan a Philippine QR payload, lock a Gaian PHP quote, and follow the on-chain Stellar settlement timeline.",
+    "Scan a national QR payload — QR Ph, VietQR, PromptPay or Pix — lock a local quote, and follow the on-chain Stellar settlement timeline.",
 };
 
 export default function CashoutPage() {

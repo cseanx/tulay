@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { demoQuote } from "@/lib/demo";
 import { env } from "@/lib/env";
-import { quoteCashout, toQuoteView } from "@/lib/gaian";
+import { isGaianRouteReady, quoteCashout, toQuoteView } from "@/lib/gaian";
 import { toAppError } from "@/lib/errors";
 import { quoteSchema } from "@/lib/schemas";
 
@@ -24,24 +24,26 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const { qrString, country } = parsed.data;
+  const amountLocal = parsed.data.amountLocal ?? parsed.data.amountPhp ?? 0;
+
   try {
-    if (env.demoMode) {
+    if (env.demoMode || !isGaianRouteReady()) {
       return NextResponse.json({
         ok: true,
         simulated: true,
-        quote: demoQuote(parsed.data.amountPhp),
+        fallbackReason:
+          "SIMULATED SANDBOX: Gaian keys or the funded Stellar payer are not configured.",
+        quote: demoQuote(amountLocal, country),
       });
     }
 
-    const quote = await quoteCashout(
-      parsed.data.qrString,
-      parsed.data.amountPhp,
-    );
+    const quote = await quoteCashout(qrString, amountLocal, country);
 
     return NextResponse.json({
       ok: true,
       simulated: false,
-      quote: toQuoteView(quote),
+      quote: toQuoteView(quote, country),
     });
   } catch (error) {
     const appError = toAppError(error);

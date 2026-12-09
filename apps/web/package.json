@@ -12,7 +12,9 @@
     "fystack:add-usdc": "node --env-file=.env.local scripts/fystack-add-usdc.mjs",
     "check:trustless": "node --env-file=.env.local scripts/trustless-work-check.mjs",
     "check:escrow": "node --env-file=.env.local scripts/trustless-deploy-check.mjs",
-    "check:fund-release": "node --env-file=.env.local scripts/trustless-fund-release-check.mjs"
+    "check:fund-release": "node --env-file=.env.local scripts/trustless-fund-release-check.mjs",
+    "check:receipt": "node --env-file=.env.local scripts/record-receipt-check.mjs",
+    "check:fystack-treasury": "node --env-file=.env.local scripts/fystack-treasury-check.mjs"
   },
   "dependencies": {
     "@fystack/sdk": "^0.2.0",

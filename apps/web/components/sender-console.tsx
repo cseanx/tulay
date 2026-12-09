@@ -7,7 +7,9 @@ import {
   CheckCircle2,
   CircleDollarSign,
   Copy,
+  ExternalLink,
   Fingerprint,
+  Link2,
   LockKeyhole,
   Plus,
   QrCode,
@@ -20,7 +22,16 @@ import {
 import { Badge, Button, Card, Divider, Field, Input, Spinner, Stat } from "@/components/ui";
 import { FlowSteps } from "@/components/flow-steps";
 import { DEMO_MILESTONES, DEMO_RECIPIENT, DEMO_SENDER } from "@/lib/demo";
-import { formatDate, formatUsdc, shortAddress } from "@/lib/format";
+import {
+  CORRIDOR_CODES,
+  CORRIDORS,
+  corridorConfig,
+  formatDate,
+  formatLocalCurrency,
+  formatUsdc,
+  shortAddress,
+  type CorridorCode,
+} from "@/lib/format";
 import type { EscrowView, MilestoneInput, ReceiptView } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +39,52 @@ type WalletState = "disconnected" | "connecting" | "connected";
 type BiometricState = "idle" | "checking" | "ok";
 
 const isDemo = process.env.NEXT_PUBLIC_TULAY_DEMO !== "0";
+
+type EscrowPreset = {
+  key: string;
+  label: string;
+  title: string;
+  description: string;
+  milestones: MilestoneInput[];
+};
+
+const ESCROW_PRESETS: EscrowPreset[] = [
+  {
+    key: "family",
+    label: "Family remittance",
+    title: "Family support and education for Maria",
+    description:
+      "Goal-protected family remittance: each tranche is released only when the milestone is real.",
+    milestones: [
+      { description: "Family support — first tranche", amountUsdc: 150 },
+      { description: "Living costs and utilities", amountUsdc: 100 },
+      { description: "Education — final tranche", amountUsdc: 50 },
+    ],
+  },
+  {
+    key: "work",
+    label: "Remote work",
+    title: "Design sprint milestones for a global client",
+    description:
+      "Borderless remote-work escrow: a client releases each deliverable to a contractor abroad.",
+    milestones: [
+      { description: "Discovery and wireframes", amountUsdc: 200 },
+      { description: "Production design", amountUsdc: 150 },
+      { description: "Handoff and support", amountUsdc: 50 },
+    ],
+  },
+  {
+    key: "merchant",
+    label: "Merchant pay",
+    title: "Inventory and supplier payments",
+    description:
+      "Global QR merchant settlement: inventory, logistics and final delivery paid in tranches.",
+    milestones: [
+      { description: "Inventory deposit", amountUsdc: 400 },
+      { description: "Logistics and delivery", amountUsdc: 300 },
+    ],
+  },
+];
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -40,9 +97,12 @@ export function SenderConsole() {
 
   const [recipientName, setRecipientName] = useState("Maria Santos");
   const [recipientAddress, setRecipientAddress] = useState(DEMO_RECIPIENT);
-  const [title, setTitle] = useState("Tuition and family allowance for Maria");
+  const [title, setTitle] = useState(ESCROW_PRESETS[0].title);
+  const [description, setDescription] = useState(ESCROW_PRESETS[0].description);
+  const [payoutCorridor, setPayoutCorridor] = useState<CorridorCode>("PH");
   const [milestones, setMilestones] =
     useState<MilestoneInput[]>(DEMO_MILESTONES);
+  const corridor = corridorConfig(payoutCorridor);
 
   const [escrow, setEscrow] = useState<EscrowView | null>(null);
   const [escrowError, setEscrowError] = useState<string | null>(null);
@@ -52,6 +112,15 @@ export function SenderConsole() {
   const [released, setReleased] = useState<number[]>([]);
   const [releaseNotice, setReleaseNotice] = useState<string | null>(null);
   const [releaseError, setReleaseError] = useState<string | null>(null);
+  const [releaseLink, setReleaseLink] = useState<string | null>(null);
+  const [releaseTxHash, setReleaseTxHash] = useState<string | null>(null);
+  const [releaseExplorerUrl, setReleaseExplorerUrl] = useState<string | null>(
+    null,
+  );
+  const [fystackSettlementId, setFystackSettlementId] = useState<string | null>(
+    null,
+  );
+  const [custodyStatus, setCustodyStatus] = useState<string | null>(null);
 
   const [receipt, setReceipt] = useState<ReceiptView | null>(null);
   const [receiptLoading, setReceiptLoading] = useState(false);
@@ -106,6 +175,22 @@ export function SenderConsole() {
     }
   }
 
+  function applyPreset(preset: EscrowPreset) {
+    setTitle(preset.title);
+    setDescription(preset.description);
+    setMilestones(preset.milestones.map((milestone) => ({ ...milestone })));
+    setEscrow(null);
+    setReleased([]);
+    setReceipt(null);
+    setReleaseNotice(`Loaded the “${preset.label}” preset.`);
+    setReleaseError(null);
+    setReleaseLink(null);
+    setReleaseTxHash(null);
+    setReleaseExplorerUrl(null);
+    setFystackSettlementId(null);
+    setCustodyStatus(null);
+  }
+
   function updateMilestone(index: number, patch: Partial<MilestoneInput>) {
     setMilestones((current) =>
       current.map((milestone, i) =>
@@ -130,6 +215,11 @@ export function SenderConsole() {
     setReleaseNotice(null);
     setReleaseError(null);
     setReceipt(null);
+    setReleaseLink(null);
+    setReleaseTxHash(null);
+    setReleaseExplorerUrl(null);
+    setFystackSettlementId(null);
+    setCustodyStatus(null);
 
     try {
       await runBiometric("Locking the escrow with Face ID…", async () => {
@@ -139,10 +229,10 @@ export function SenderConsole() {
           body: JSON.stringify({
             engagementId: `tulay-${Date.now()}`,
             title,
-            description:
-              "Smart-account-authorized USDC milestone remittance with QR Ph cash-out.",
+            description,
             senderContractId: sender,
             recipientAddress,
+            corridor: payoutCorridor,
             milestones,
           }),
         });
@@ -175,6 +265,11 @@ export function SenderConsole() {
     setReleaseIndex(index);
     setReleaseError(null);
     setReleaseNotice(null);
+    setReleaseLink(null);
+    setReleaseTxHash(null);
+    setReleaseExplorerUrl(null);
+    setFystackSettlementId(null);
+    setCustodyStatus(null);
 
     try {
       await runBiometric(
@@ -185,7 +280,9 @@ export function SenderConsole() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               contractId: escrow.contractId,
+              escrowId: escrow.engagementId,
               milestoneIndex: index,
+              amountUsdc: escrow.milestones[index]?.amountUsdc ?? 0,
               releaseSigner: escrow.approver,
             }),
           });
@@ -197,6 +294,11 @@ export function SenderConsole() {
             requiresSignature?: boolean;
             unsignedXdr?: string;
             simulated?: boolean;
+            txHash?: string;
+            explorerUrl?: string;
+            fystackSettlementId?: string;
+            custodyStatus?: string;
+            treasuryUsdc?: number;
           };
 
           if (!response.ok || !payload.ok) {
@@ -213,10 +315,17 @@ export function SenderConsole() {
           setReleased((current) =>
             current.includes(index) ? current : [...current, index],
           );
+          setReleaseLink(
+            `/cashout?escrowId=${encodeURIComponent(escrow.engagementId)}&milestone=${index}`,
+          );
+          setReleaseTxHash(payload.txHash ?? null);
+          setReleaseExplorerUrl(payload.explorerUrl ?? null);
+          setFystackSettlementId(payload.fystackSettlementId ?? null);
+          setCustodyStatus(payload.custodyStatus ?? null);
           setReleaseNotice(
             payload.simulated
-              ? "Simulated release complete. The receipt below is demo data."
-              : "Release submitted. Fetching the on-chain receipt…",
+              ? "SIMULATED SANDBOX release complete. Custody and the receipt below are demo data."
+              : `Release submitted. Fystack custody: ${payload.custodyStatus ?? "pending"}. Fetching the on-chain receipt…`,
           );
           await loadReceipt(escrow.engagementId, escrow.totalUsdc);
         },
@@ -266,12 +375,12 @@ export function SenderConsole() {
         <div>
           <Badge tone="info">Sender side</Badge>
           <h1 className="mt-5 max-w-2xl font-serif text-4xl leading-tight tracking-[-0.03em] sm:text-5xl">
-            Lock a remittance with Face ID.
+            Lock a cross-border payment with Face ID.
           </h1>
           <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
-            Connect a smart account, split the amount into milestones,
-            and authorize the escrow with a biometric prompt. The sender keeps
-            control of every tranche.
+            Split a family remittance, remote-work grant, or merchant payment
+            into milestones. The sender keeps control of every tranche; the
+            recipient cashes out to a local QR.
           </p>
         </div>
         <div className="rounded-2xl border border-border bg-card/70 p-4 text-xs text-muted-foreground">
@@ -406,7 +515,7 @@ export function SenderConsole() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                  2 · Recipient and tranches
+                  2 · Recipient, corridor and tranches
                 </p>
                 <h2 className="mt-2 font-serif text-2xl">What are you sending?</h2>
               </div>
@@ -415,7 +524,21 @@ export function SenderConsole() {
               </span>
             </div>
 
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="mt-5 flex flex-wrap gap-2">
+              {ESCROW_PRESETS.map((preset) => (
+                <Button
+                  key={preset.key}
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => applyPreset(preset)}
+                >
+                  {preset.label}
+                </Button>
+              ))}
+            </div>
+
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <Field label="Recipient name">
                 <Input
                   value={recipientName}
@@ -433,13 +556,36 @@ export function SenderConsole() {
               </Field>
             </div>
 
-            <Field label="Escrow title" className="mt-4">
-              <Input
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                placeholder="Tuition and family allowance"
-              />
-            </Field>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <Field
+                label="Payout corridor"
+                hint={`${corridor.rail} · ${corridor.currency}`}
+              >
+                <select
+                  value={payoutCorridor}
+                  onChange={(event) =>
+                    setPayoutCorridor(event.target.value as CorridorCode)
+                  }
+                  className="h-11 w-full rounded-xl border border-border bg-white/70 px-3 text-sm text-foreground outline-none focus:border-primary/40 focus:ring-4 focus:ring-primary/10"
+                >
+                  {CORRIDOR_CODES.map((code) => {
+                    const item = CORRIDORS[code];
+                    return (
+                      <option key={code} value={code}>
+                        {item.flag} {item.rail} · {item.status}
+                      </option>
+                    );
+                  })}
+                </select>
+              </Field>
+              <Field label="Escrow title">
+                <Input
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  placeholder="Family support and education"
+                />
+              </Field>
+            </div>
 
             <div className="mt-5 space-y-3">
               <div className="flex items-center justify-between">
@@ -520,13 +666,16 @@ export function SenderConsole() {
               />
               <div className="text-right">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                  Indicative PHP
+                  Indicative {corridor.currency}
                 </p>
                 <p className="mt-1 font-serif text-2xl">
-                  ₱{formatUsdc(total * 57.5)}
+                  {formatLocalCurrency(
+                    total * corridor.indicativeRate,
+                    payoutCorridor,
+                  )}
                 </p>
                 <p className="text-[10px] text-muted-foreground">
-                  at the Gaian quote, not a guarantee
+                  at the Gaian {corridor.rail} quote, not a guarantee
                 </p>
               </div>
             </div>
@@ -599,6 +748,55 @@ export function SenderConsole() {
                   a C... approver.
                 </p>
 
+                {escrow.bridgeReceipt ? (
+                  <div className="rounded-xl border border-border bg-background/60 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[11px] font-semibold text-foreground">
+                        TulayBridge receipt
+                      </p>
+                      <Badge
+                        tone={
+                          escrow.bridgeReceipt.simulated ? "warning" : "success"
+                        }
+                      >
+                        {escrow.bridgeReceipt.simulated
+                          ? "SIMULATED SANDBOX"
+                          : "On-chain"}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 font-mono text-[10px] text-muted-foreground">
+                      {escrow.bridgeReceipt.eventTopic} ·{" "}
+                      {shortAddress(escrow.bridgeReceipt.txHash, 10)}
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-3 text-[10px]">
+                      {escrow.bridgeReceipt.explorerUrl ? (
+                        <a
+                          href={escrow.bridgeReceipt.explorerUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4"
+                        >
+                          Stellar Expert <ExternalLink className="h-3 w-3" />
+                        </a>
+                      ) : (
+                        <span className="text-muted-foreground">
+                          {escrow.bridgeReceipt.simulated
+                            ? "Deterministic sandbox receipt · no explorer link"
+                            : "On-chain receipt · explorer link unavailable after restart"}
+                        </span>
+                      )}
+                      <span className="font-mono text-muted-foreground">
+                        {escrow.bridgeReceipt.payoutRail}
+                      </span>
+                    </div>
+                  </div>
+                ) : escrow.bridgeReceiptError ? (
+                  <p className="rounded-xl border border-warning/20 bg-warning/5 p-3 text-xs leading-5 text-warning">
+                    Escrow funded, but the TulayBridge receipt failed:{" "}
+                    {escrow.bridgeReceiptError}
+                  </p>
+                ) : null}
+
                 <div className="space-y-2.5">
                   {escrow.milestones.map((milestone) => {
                     const isReleased = released.includes(milestone.index);
@@ -648,6 +846,42 @@ export function SenderConsole() {
                   <p className="rounded-xl border border-success/20 bg-success/5 p-3 text-xs leading-5 text-success">
                     {releaseNotice}
                   </p>
+                ) : null}
+
+                {releaseLink ? (
+                  <div className="rounded-xl border border-success/20 bg-success/5 p-3 text-xs leading-5">
+                    <a
+                      href={releaseLink}
+                      className="inline-flex items-center gap-2 font-semibold text-success underline underline-offset-4"
+                    >
+                      Cash out this tranche <ArrowRight className="h-3.5 w-3.5" />
+                    </a>
+                    <div className="mt-2 flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground">
+                      {fystackSettlementId ? (
+                        <span className="inline-flex items-center gap-1">
+                          <Link2 className="h-3 w-3" />
+                          Fystack {shortAddress(fystackSettlementId, 8)}
+                        </span>
+                      ) : null}
+                      {custodyStatus ? (
+                        <span>Custody: {custodyStatus}</span>
+                      ) : null}
+                      {releaseExplorerUrl ? (
+                        <a
+                          href={releaseExplorerUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4"
+                        >
+                          Release tx <ExternalLink className="h-3 w-3" />
+                        </a>
+                      ) : releaseTxHash ? (
+                        <span className="font-mono">
+                          Release {shortAddress(releaseTxHash, 8)}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
                 ) : null}
 
                 {releaseError ? (
@@ -748,8 +982,9 @@ export function SenderConsole() {
               <a href="/cashout" className="font-medium text-foreground underline underline-offset-4">
                 cash-out flow
               </a>{" "}
-              and scan the demo Maya QR. Gaian will quote PHP, take the
-              on-chain Stellar payment, and show the settlement timeline.
+              and scan the demo QR. Gaian will quote {corridor.currency} through
+              the {corridor.rail} rail, take the on-chain Stellar payment, and
+              show the settlement timeline.
             </p>
             <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
               <QrCode className="h-4 w-4 text-accent" />

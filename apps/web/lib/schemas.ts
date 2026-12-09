@@ -1,8 +1,12 @@
 import { z } from "zod";
 
+import { CORRIDOR_CODES } from "./format";
+
 const stellarAddress = z
   .string()
   .regex(/^[CG][A-Z2-7]{55}$/, "Expected a 56-character Stellar C... or G... address");
+
+export const corridorCodeSchema = z.enum(CORRIDOR_CODES);
 
 export const milestoneSchema = z.object({
   description: z.string().min(2).max(100),
@@ -15,21 +19,47 @@ export const createEscrowSchema = z.object({
   description: z.string().max(500).optional(),
   senderContractId: stellarAddress,
   recipientAddress: stellarAddress,
+  corridor: corridorCodeSchema.default("PH"),
   milestones: z.array(milestoneSchema).min(1).max(5),
 });
 
-export const quoteSchema = z.object({
+const quoteFields = {
   qrString: z.string().min(8).max(2048),
-  amountPhp: z.number().positive().max(1_000_000),
-});
+  /** Local fiat amount for the selected corridor. */
+  amountLocal: z.number().positive().max(1_000_000_000).optional(),
+  /** Legacy field name retained for existing clients; treated as amountLocal. */
+  amountPhp: z.number().positive().max(1_000_000_000).optional(),
+  country: corridorCodeSchema.default("PH"),
+};
 
-export const settleQrSchema = quoteSchema.extend({
-  waitForCompletion: z.boolean().optional(),
-});
+function hasAmount(value: { amountLocal?: number; amountPhp?: number }): boolean {
+  return value.amountLocal !== undefined || value.amountPhp !== undefined;
+}
+
+export const quoteSchema = z
+  .object(quoteFields)
+  .refine(hasAmount, {
+    message: "amountLocal is required",
+    path: ["amountLocal"],
+  });
+
+export const settleQrSchema = z
+  .object({
+    ...quoteFields,
+    waitForCompletion: z.boolean().optional(),
+    escrowId: z.string().min(3).max(200).optional(),
+    milestoneIndex: z.number().int().min(0).max(49).optional(),
+  })
+  .refine(hasAmount, {
+    message: "amountLocal is required",
+    path: ["amountLocal"],
+  });
 
 export const releaseSchema = z.object({
   contractId: stellarAddress,
+  escrowId: z.string().min(3).max(200).optional(),
   milestoneIndex: z.number().int().min(0).max(49),
+  amountUsdc: z.number().positive().max(10_000).optional(),
   releaseSigner: stellarAddress,
 });
 

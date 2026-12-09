@@ -5,7 +5,7 @@ import { SenderConsole } from "@/components/sender-console";
 export const metadata: Metadata = {
   title: "Sender demo",
   description:
-    "Create a Passkey Kit smart wallet, lock USDC in a Trustless Work milestone escrow, and release a tranche with Face ID.",
+    "Create an OpenZeppelin smart account, lock USDC in a Trustless Work milestone escrow, and release a tranche with Face ID.",
 };
 
 export default function SendPage() {

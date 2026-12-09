@@ -9,6 +9,7 @@ import {
 
 import { env } from "./env";
 import { AppError } from "./errors";
+import { corridorConfig, type CorridorCode } from "./format";
 import type { EscrowView, MilestoneInput } from "./types";
 
 export function isTrustlessWorkConfigured(): boolean {
@@ -21,6 +22,7 @@ type CreateEscrowInput = {
   description?: string;
   senderContractId: string;
   recipientAddress: string;
+  corridor?: CorridorCode;
   milestones: MilestoneInput[];
 };
 
@@ -105,7 +107,7 @@ export async function createEscrow(
     title: input.title,
     description:
       input.description ??
-      "Passkey-authorized USDC remittance with milestone releases and QR Ph cash-out.",
+      `Passkey-authorized USDC milestone settlement with ${corridorConfig(input.corridor ?? "PH").rail} cash-out.`,
     platformFee: env.trustlessWork.platformFee,
     roles: {
       // Trustless Work V2 validates approvers/releaseSigners as G... accounts.
@@ -183,6 +185,7 @@ export async function createEscrow(
       status,
       createdAt: new Date().toISOString(),
       simulated: false,
+      corridor: input.corridor ?? "PH",
       unsignedXdr: status === "awaiting_signature" ? deployment.unsignedXdr : undefined,
       deployTxHash,
       fundTxHash,
@@ -234,6 +237,31 @@ export async function buildReleaseTransaction(input: {
   });
 
   return response;
+}
+
+/**
+ * Builds the Trustless Work release and, when the platform signer is present,
+ * submits it in the same request. The passkey gates the call from the sender
+ * console; the platform G... remains the V2-compatible release signer.
+ */
+export async function releaseMilestone(input: {
+  contractId: string;
+  releaseSigner: string;
+  milestoneIndexes: number[];
+}): Promise<{ txHash?: string; unsignedXdr?: string }> {
+  const tw = client();
+  const response = await tw.rest.releaseMilestones({
+    contractId: input.contractId,
+    releaseSigner: input.releaseSigner,
+    milestoneIndexes: input.milestoneIndexes,
+  });
+
+  if (env.stellar.platformSecret && response.unsignedXdr) {
+    const txHash = await signAndSubmit(tw, response.unsignedXdr);
+    return { txHash };
+  }
+
+  return { unsignedXdr: response.unsignedXdr };
 }
 
 export async function submitSignedXdr(signedXdr: string) {

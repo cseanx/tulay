@@ -16,6 +16,13 @@ import { Horizon, Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
 
 import { env } from "./env";
 import { AppError } from "./errors";
+import {
+  corridorConfig,
+  corridorFromCountry,
+  isFiatCurrency,
+  type CorridorCode,
+  type FiatCurrency,
+} from "./format";
 import type { PayoutView, QuoteView } from "./types";
 
 type OnChainQuoteRequest = QuoteRequest & { fromAddress: string };
@@ -27,6 +34,16 @@ export function isGaianConfigured(): boolean {
 
 export function isOnChainStellarMode(): boolean {
   return env.gaian.settlementMode === "onchain";
+}
+
+export function isGaianRouteReady(): boolean {
+  if (!isGaianConfigured()) return false;
+
+  if (env.gaian.settlementMode === "onchain") {
+    return Boolean(env.stellar.platformAddress && env.stellar.platformSecret);
+  }
+
+  return true;
 }
 
 export function isGaianFallbackAllowed(error: unknown): boolean {
@@ -70,10 +87,14 @@ function assertOnChainPayer(): void {
   }
 }
 
-export async function parseCashoutQr(qrString: string): Promise<QRInfo> {
+export async function parseCashoutQr(
+  qrString: string,
+  country: CorridorCode = env.gaian.defaultCorridor,
+): Promise<QRInfo> {
+  const resolvedCountry = corridorFromCountry(country);
   const response = await client().parseQr({
     qrString,
-    country: env.gaian.country,
+    country: corridorConfig(resolvedCountry).country,
   });
 
   if (!response.data) {
@@ -88,20 +109,27 @@ export async function parseCashoutQr(qrString: string): Promise<QRInfo> {
 
 export async function quoteCashout(
   qrString: string,
-  amountPhp: number,
+  amountLocal: number,
+  country: CorridorCode = env.gaian.defaultCorridor,
 ): Promise<QuoteResponse> {
-  if (!Number.isFinite(amountPhp) || amountPhp <= 0) {
-    throw new AppError("The PHP amount must be a positive number.", {
-      code: "INVALID_AMOUNT",
-      status: 400,
-    });
+  const resolvedCountry = corridorFromCountry(country);
+  const config = corridorConfig(resolvedCountry);
+
+  if (!Number.isFinite(amountLocal) || amountLocal <= 0) {
+    throw new AppError(
+      `The ${config.currency} amount must be a positive number.`,
+      {
+        code: "INVALID_AMOUNT",
+        status: 400,
+      },
+    );
   }
 
   if (env.gaian.settlementMode === "prefund") {
     const response = await client().quotePrefund({
       qrString,
-      amount: amountPhp,
-      country: env.gaian.country,
+      amount: amountLocal,
+      country: config.country,
       settlementCurrency: env.gaian.settlementCurrency,
       userId: env.gaian.userId,
     });
@@ -120,8 +148,8 @@ export async function quoteCashout(
 
   const request: OnChainQuoteRequest = {
     qrString,
-    amount: amountPhp,
-    country: env.gaian.country,
+    amount: amountLocal,
+    country: config.country,
     chainId: env.gaian.chainId,
     settlementCurrency: "USDC",
     userId: env.gaian.userId,
@@ -144,6 +172,8 @@ export async function placeCashoutOrder(
   quoteId: string,
 ): Promise<CashoutOrder> {
   if (env.gaian.settlementMode === "prefund") {
+    // PlacePrefundedOrderRequest only carries quoteId; the corridor is
+    // already bound by quotePrefund and must not be re-specified here.
     const response = await client().placePrefundedOrder({ quoteId });
 
     if (!response.data) {
@@ -197,7 +227,7 @@ async function assertPayerCanPay(settlementAmount: string): Promise<void> {
       {
         code: "GAIAN_INSUFFICIENT_BALANCE",
         status: 503,
-        hint: "Fund the platform Stellar account with testnet USDC or lower the PHP amount.",
+        hint: "Fund the platform Stellar account with testnet USDC or lower the local amount.",
       },
     );
   }
@@ -284,9 +314,28 @@ export async function waitForOrder(
   });
 }
 
-export async function settleQr(qrString: string, amountPhp: number) {
-  const parsed = await parseCashoutQr(qrString);
-  const quote = await quoteCashout(qrString, amountPhp);
+export async function settleQr(
+  qrString: string,
+  amountLocal: number,
+  country: CorridorCode = env.gaian.defaultCorridor,
+  options?: { maxSettlementUsdc?: number },
+) {
+  const resolvedCountry = corridorFromCountry(country);
+  const parsed = await parseCashoutQr(qrString, resolvedCountry);
+  const quote = await quoteCashout(qrString, amountLocal, resolvedCountry);
+
+  // Check the released-tranche budget before placing an order or signing.
+  // The quote is the first point where the USDC settlement is known.
+  if (
+    options?.maxSettlementUsdc !== undefined &&
+    Number(quote.settlementAmount) > options.maxSettlementUsdc
+  ) {
+    throw new AppError("The cash-out exceeds the released tranche.", {
+      code: "TRANCH_EXCEEDED",
+      status: 409,
+      hint: `This tranche unlocked up to ${options.maxSettlementUsdc.toFixed(2)} USDC including Gaian fees. Lower the local amount or release another milestone.`,
+    });
+  }
 
   if (env.gaian.settlementMode === "onchain") {
     await assertPayerCanPay(quote.settlementAmount);
@@ -331,11 +380,27 @@ function displayAccount(accountNumber: string | null | undefined): string {
   return `•••• ${value.slice(-4)}`;
 }
 
-export function toQuoteView(quote: QuoteResponse): QuoteView {
+function resolveFiatCurrency(
+  value: string | undefined,
+  fallback: FiatCurrency,
+): FiatCurrency {
+  const normalized = value?.toUpperCase();
+  return isFiatCurrency(normalized) ? normalized : fallback;
+}
+
+export function toQuoteView(
+  quote: QuoteResponse,
+  country: CorridorCode = env.gaian.defaultCorridor,
+): QuoteView {
+  const corridor = corridorFromCountry(country);
+  const config = corridorConfig(corridor);
+  const fiatCurrency = resolveFiatCurrency(quote.fiatCurrency, config.currency);
+
   return {
     quoteId: quote.quoteId,
+    corridor,
     fiatAmount: quote.fiatAmount,
-    fiatCurrency: "PHP",
+    fiatCurrency,
     settlementAmount: quote.settlementAmount,
     settlementCurrency: "USDC",
     exchangeRate: quote.exchangeRate,
@@ -343,9 +408,9 @@ export function toQuoteView(quote: QuoteResponse): QuoteView {
     expiresAt: quote.expiresAt,
     qrInfo: {
       beneficiaryName: displayBeneficiary(quote.qrInfo),
-      qrProvider: quote.qrInfo.qrProvider || "QR Ph",
+      qrProvider: quote.qrInfo.qrProvider || config.rail,
       accountNumber: displayAccount(quote.qrInfo.accountNumber),
-      country: quote.qrInfo.country || env.gaian.country,
+      country: quote.qrInfo.country || config.country,
     },
     simulated: false,
   };
@@ -354,7 +419,14 @@ export function toQuoteView(quote: QuoteResponse): QuoteView {
 export function toPayoutView(
   quote: QuoteResponse,
   order: Order,
+  country: CorridorCode = env.gaian.defaultCorridor,
 ): PayoutView {
+  const corridor = corridorFromCountry(country);
+  const config = corridorConfig(corridor);
+  const localCurrency = resolveFiatCurrency(
+    order.fiatCurrency ?? quote.fiatCurrency,
+    config.currency,
+  );
   const completed = order.status === OrderCompleted;
   const failed = ["FAILED", "CANCELLED", "EXPIRED"].includes(
     order.statusLabel?.toUpperCase() ?? "",
@@ -366,10 +438,12 @@ export function toPayoutView(
   return {
     payoutId: order.orderId,
     orderId: order.orderId,
+    corridor,
     status: String(order.status),
     statusLabel,
     completed,
-    phpAmount: order.fiatAmount.toFixed(2),
+    localAmount: order.fiatAmount.toFixed(2),
+    localCurrency,
     fxRate: order.exchangeRate,
     settlementAmount: order.settlementAmount,
     settlementCurrency: "USDC",
@@ -377,11 +451,17 @@ export function toPayoutView(
     simulated: false,
     steps: [
       { key: "parsed", label: "QR decoded", status: "done" },
-      { key: "quoted", label: "PHP rate locked", status: "done" },
+      {
+        key: "quoted",
+        label: `${localCurrency} rate locked`,
+        status: "done",
+      },
       { key: "ordered", label: "Gaian order placed", status: "done" },
       {
         key: "settled",
-        label: failed ? "Settlement failed" : "PHP settled to wallet",
+        label: failed
+          ? "Settlement failed"
+          : `${localCurrency} settled to wallet`,
         status: completed ? "done" : failed ? "todo" : "current",
       },
     ],

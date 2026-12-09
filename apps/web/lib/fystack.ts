@@ -11,9 +11,11 @@ import {
   type APICredentials,
   type WalletAsset,
 } from "@fystack/sdk";
+import { Horizon } from "@stellar/stellar-sdk";
 
 import { env } from "./env";
 import { AppError } from "./errors";
+import { fystackSettlementIdFor } from "./settlement-store";
 
 export function isFystackConfigured(): boolean {
   return Boolean(
@@ -168,6 +170,152 @@ export async function probeStellarSupport(walletId?: string) {
     recommendation: supported
       ? "Confirm the deposit address and network id with Fystack before sending escrow USDC to it."
       : "Confirm Stellar support with Fystack. Until then, keep the platform-treasury settlement leg and label it as simulated or off-chain.",
+  };
+}
+
+export type FystackLiquidity = {
+  walletId: string;
+  address: string | null;
+  usdcBalance: number | null;
+  stellarSupported: boolean;
+  assets: AssetSummary[];
+  simulated: false;
+};
+
+type HorizonBalance = {
+  asset_type: string;
+  asset_code?: string;
+  asset_issuer?: string;
+  balance: string;
+};
+
+/**
+ * Reads the MPC wallet's Stellar USDC balance from Horizon. This is the
+ * liquidity check used when a milestone tranche is released: the escrow can
+ * only cash out if the Fystack treasury can cover the tranche.
+ */
+export async function getTreasuryLiquidity(
+  walletId = env.fystack.walletId,
+): Promise<FystackLiquidity> {
+  if (!walletId) {
+    throw new AppError("FYSTACK_WALLET_ID is not configured.", {
+      code: "FYSTACK_WALLET_ID_MISSING",
+      status: 503,
+      hint: "Add the Fystack MPC wallet ID to .env.local. The probe panel shows the current wallet ID.",
+    });
+  }
+
+  const assets = await fystackSdk().getWalletAssets(walletId);
+  const summaries = assets.map(summarizeAsset);
+
+  const stellarSupported = summaries.some((asset) => {
+    const haystack = [
+      asset.symbol,
+      asset.name,
+      asset.network,
+      asset.addressType,
+    ]
+      .join(" ")
+      .toLowerCase();
+
+    return (
+      haystack.includes("stellar") ||
+      haystack.includes("xlm") ||
+      asset.symbol.toUpperCase() === "XLM"
+    );
+  });
+
+  const usdcAsset = assets.find((asset) => {
+    const network = asset.asset.network;
+    return (
+      asset.asset.symbol.toUpperCase() === "USDC" &&
+      network?.is_evm === false
+    );
+  });
+
+  const address = usdcAsset?.deposit_address ?? null;
+  let usdcBalance: number | null = null;
+
+  if (address) {
+    try {
+      const server = new Horizon.Server(env.stellar.horizonUrl);
+      const account = await server.loadAccount(address);
+      const balance = (account.balances as HorizonBalance[]).find(
+        (entry) =>
+          entry.asset_type !== "native" &&
+          entry.asset_code === "USDC" &&
+          entry.asset_issuer === env.stellar.usdcIssuer,
+      );
+      usdcBalance = balance ? Number(balance.balance) : 0;
+    } catch {
+      usdcBalance = null;
+    }
+  }
+
+  return {
+    walletId,
+    address,
+    usdcBalance,
+    stellarSupported,
+    assets: summaries,
+    simulated: false,
+  };
+}
+
+export type FystackSettlementRecord = {
+  fystackSettlementId: string;
+  custodyStatus: string;
+  treasuryUsdc: number | null;
+  walletId: string | null;
+  walletAddress: string | null;
+  simulated: boolean;
+  checkedAt: string;
+};
+
+/**
+ * Idempotent custody record for a released tranche. The ID is deterministic
+ * from escrowId + milestoneIndex, so retries never create a second record.
+ */
+export async function recordFystackSettlement(input: {
+  escrowId: string;
+  milestoneIndex: number;
+  amountUsdc: number;
+}): Promise<FystackSettlementRecord> {
+  const fystackSettlementId = fystackSettlementIdFor(
+    input.escrowId,
+    input.milestoneIndex,
+  );
+
+  if (!isFystackConfigured() || !env.fystack.walletId) {
+    return {
+      fystackSettlementId,
+      custodyStatus: "SIMULATED SANDBOX",
+      treasuryUsdc: null,
+      walletId: env.fystack.walletId || null,
+      walletAddress: null,
+      simulated: true,
+      checkedAt: new Date().toISOString(),
+    };
+  }
+
+  const liquidity = await getTreasuryLiquidity(env.fystack.walletId);
+  // Trustless Work releases the milestone net of its platform fee.
+  const covered =
+    liquidity.usdcBalance !== null &&
+    liquidity.usdcBalance >= input.amountUsdc * 0.99;
+
+  return {
+    fystackSettlementId,
+    custodyStatus: !liquidity.stellarSupported
+      ? "STELLAR_UNCONFIRMED"
+      : covered
+        ? "MPC_VERIFIED"
+        : "LIQUIDITY_SHORTFALL",
+    treasuryUsdc: liquidity.usdcBalance,
+    walletId: liquidity.walletId,
+    walletAddress: liquidity.address,
+    simulated: false,
+    checkedAt: new Date().toISOString(),
   };
 }
 

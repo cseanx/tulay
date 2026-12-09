@@ -2,6 +2,8 @@ import "server-only";
 
 import { Keypair, Networks } from "@stellar/stellar-sdk";
 
+import { corridorFromCountry } from "./format";
+
 function read(name: string, fallback = ""): string {
   return process.env[name]?.trim() || fallback;
 }
@@ -51,6 +53,9 @@ export const env = {
   appName: read("NEXT_PUBLIC_APP_NAME", "Tuláy"),
   stellar: {
     network: isTestnet ? "testnet" : "public",
+    explorerBase: isTestnet
+      ? "https://stellar.expert/explorer/testnet"
+      : "https://stellar.expert/explorer/public",
     rpcUrl: read("STELLAR_RPC_URL", "https://soroban-testnet.stellar.org"),
     horizonUrl: read(
       "STELLAR_HORIZON_URL",
@@ -97,6 +102,9 @@ export const env = {
     userId: gaianUserId,
     environment: read("GAIAN_ENV", "sandbox") === "production" ? "production" : "sandbox",
     country: read("GAIAN_COUNTRY", "PH"),
+    defaultCorridor: corridorFromCountry(
+      read("GAIAN_DEFAULT_CORRIDOR", read("GAIAN_COUNTRY", "PH")),
+    ),
     settlementMode:
       read("GAIAN_SETTLEMENT_MODE", "onchain") === "prefund"
         ? ("prefund" as const)
@@ -111,6 +119,7 @@ export const env = {
     privateKeyPath: read("FYSTACK_PRIVATE_KEY_PATH"),
     privateKeyPem: read("FYSTACK_PRIVATE_KEY_PEM"),
     workspaceId: read("FYSTACK_WORKSPACE_ID"),
+    walletId: read("FYSTACK_WALLET_ID"),
     environment: read("FYSTACK_ENV", "sandbox") === "production" ? "production" : "sandbox",
     sandboxFallback: read("FYSTACK_SANDBOX_FALLBACK", "1") === "1",
   },

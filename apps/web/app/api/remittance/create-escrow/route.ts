@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { demoEscrow } from "@/lib/demo";
 import { env } from "@/lib/env";
-import { createEscrow } from "@/lib/escrow";
+import { createEscrow, isTrustlessWorkConfigured } from "@/lib/escrow";
 import { toAppError } from "@/lib/errors";
+import { corridorConfig } from "@/lib/format";
 import { createEscrowSchema } from "@/lib/schemas";
+import { recordEscrowReceipt } from "@/lib/stellar";
 
 export const maxDuration = 60;
 
@@ -24,28 +26,62 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const corridor = parsed.data.corridor;
+
   try {
-    if (env.demoMode) {
+    if (env.demoMode || !isTrustlessWorkConfigured()) {
       return NextResponse.json({
         ok: true,
         simulated: true,
+        fallbackReason:
+          "SIMULATED SANDBOX: Trustless Work or the platform signer is not configured.",
         escrow: demoEscrow({
           title: parsed.data.title,
           engagementId: parsed.data.engagementId,
           sender: parsed.data.senderContractId,
           recipient: parsed.data.recipientAddress,
+          corridor,
           milestones: parsed.data.milestones,
         }),
       });
     }
 
-    const escrow = await createEscrow(parsed.data);
-
-    return NextResponse.json({
-      ok: true,
-      simulated: false,
-      escrow,
+    const escrow = await createEscrow({
+      ...parsed.data,
+      corridor,
     });
+
+    // Edge 1: every escrow gets a TulayBridge.lock_and_record receipt.
+    // The Trustless Work escrow is already funded, so a receipt failure is
+    // surfaced as metadata rather than unwinding custody.
+    try {
+      const bridgeReceipt = await recordEscrowReceipt({
+        escrowId: escrow.engagementId,
+        sender: env.stellar.platformAddress,
+        recipient: escrow.recipient,
+        amountUsdc: escrow.totalUsdc,
+        payoutRail: corridorConfig(corridor).payoutRail,
+      });
+
+      return NextResponse.json({
+        ok: true,
+        simulated: false,
+        escrow: { ...escrow, corridor, bridgeReceipt },
+      });
+    } catch (receiptError) {
+      return NextResponse.json({
+        ok: true,
+        simulated: false,
+        escrow: {
+          ...escrow,
+          corridor,
+          bridgeReceiptError:
+            receiptError instanceof Error
+              ? receiptError.message
+              : "The escrow funded, but the TulayBridge receipt could not be recorded.",
+        },
+      });
+    }
   } catch (error) {
     const appError = toAppError(error);
     return NextResponse.json(
