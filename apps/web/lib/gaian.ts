@@ -168,6 +168,41 @@ export async function placeCashoutOrder(
   return response.data;
 }
 
+type HorizonBalance = {
+  asset_type: string;
+  asset_code?: string;
+  asset_issuer?: string;
+  balance: string;
+};
+
+async function assertPayerCanPay(settlementAmount: string): Promise<void> {
+  assertOnChainPayer();
+
+  const server = new Horizon.Server(env.stellar.horizonUrl);
+  const account = await server.loadAccount(env.stellar.platformAddress);
+
+  const usdc = (account.balances as HorizonBalance[]).find(
+    (balance) =>
+      balance.asset_type !== "native" &&
+      balance.asset_code === "USDC" &&
+      balance.asset_issuer === env.stellar.usdcIssuer,
+  );
+
+  const available = Number(usdc?.balance ?? "0");
+  const required = Number(settlementAmount);
+
+  if (!Number.isFinite(required) || available < required) {
+    throw new AppError(
+      `The platform payer holds ${available.toFixed(7)} USDC, but this payout needs ${required.toFixed(7)} USDC.`,
+      {
+        code: "GAIAN_INSUFFICIENT_BALANCE",
+        status: 503,
+        hint: "Fund the platform Stellar account with testnet USDC or lower the PHP amount.",
+      },
+    );
+  }
+}
+
 async function signAndSubmitStellar(encodedTransaction: string): Promise<string> {
   assertOnChainPayer();
 
@@ -252,6 +287,11 @@ export async function waitForOrder(
 export async function settleQr(qrString: string, amountPhp: number) {
   const parsed = await parseCashoutQr(qrString);
   const quote = await quoteCashout(qrString, amountPhp);
+
+  if (env.gaian.settlementMode === "onchain") {
+    await assertPayerCanPay(quote.settlementAmount);
+  }
+
   const order = await placeCashoutOrder(quote.quoteId);
 
   let transactionHash: string | undefined;

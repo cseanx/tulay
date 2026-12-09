@@ -26,7 +26,7 @@ const isDemo = process.env.NEXT_PUBLIC_TULAY_DEMO !== "0";
 
 export function CashoutConsole() {
   const [qrString, setQrString] = useState(DEMO_QR);
-  const [amountPhp, setAmountPhp] = useState(17250);
+  const [amountPhp, setAmountPhp] = useState(isDemo ? 17_250 : 1_000);
   const [showScanner, setShowScanner] = useState(false);
   const [quote, setQuote] = useState<QuoteView | null>(null);
   const [payout, setPayout] = useState<PayoutView | null>(null);
