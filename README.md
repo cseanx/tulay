@@ -2,7 +2,7 @@
 
 **A borderless, programmable cross-border QR settlement protocol on Stellar & Soroban.**
 
-Tuláy — Tagalog for “bridge” — turns USDC into a milestone-escrowed, passkey-authorized payment that a recipient can settle through the national QR rail already in their wallet. **The Philippines’ QR Ph is the live flagship corridor.** Vietnam’s VietQR, Thailand’s PromptPay and Brazil’s Pix are wired through the same Gaian v2 corridor router and are marked **READY** until a real rail payload is used.
+Tuláy = Tagalog for “bridge” — turns USDC into a milestone-escrowed, passkey-authorized payment that a recipient can settle through the national QR rail already in their wallet. **The Philippines’ QR Ph is the live flagship corridor.** Vietnam’s VietQR, Thailand’s PromptPay and Brazil’s Pix are wired through the same Gaian v2 corridor router and are marked **READY** until a real rail payload is used.
 
 Built by **RA!N Studio / Systems** for **Stellar Build Your Bridge 2026** — main **Payments & Remittances** track, plus the **Stellar Payments with Fystack & Gaian** partner track.
 
