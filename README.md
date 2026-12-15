@@ -6,8 +6,6 @@ Tuláy — Tagalog for “bridge” — turns USDC into a milestone-escrowed, pa
 
 Built by **RA!N Studio / Systems** for **Stellar Build Your Bridge 2026** — main **Payments & Remittances** track, plus the **Stellar Payments with Fystack & Gaian** partner track.
 
-**Repo:** <https://github.com/cseanx/tulay>
-
 <p align="center">
   <a href="https://stellar.org"><img alt="Stellar" src="https://img.shields.io/badge/Stellar-7B61FF?style=for-the-badge&logo=stellar&logoColor=white"></a>
   <a href="https://soroban.stellar.org"><img alt="Soroban" src="https://img.shields.io/badge/Soroban-0E4F48?style=for-the-badge"></a>
