@@ -91,13 +91,12 @@ export async function createEscrow(
   );
 
   const milestones: MultiReleaseMilestonePayload[] = input.milestones.map(
-    (milestone, index) => ({
+    (milestone) => ({
       description: milestone.description,
       amount: milestone.amountUsdc,
       receiver: input.recipientAddress,
       approvalsTarget: 1,
       status: "pending",
-      evidence: `tulay://milestone/${index + 1}`,
     }),
   );
 
