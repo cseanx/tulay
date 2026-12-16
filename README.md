@@ -85,7 +85,7 @@ flowchart LR
     TW["Trustless Work V2<br/>multi-release escrow"]
     TB["TulayBridge<br/>lock_and_record / get_receipt"]
     RF["Reflector SEP-40<br/>USDC/USD tick"]
-    TS[("Tranche store<br/>escrowId:milestoneIndex")]
+    TS[("Neon Postgres<br/>tranche store<br/>escrowId:milestoneIndex")]
   end
 
   subgraph Release["Milestone release"]
@@ -140,7 +140,7 @@ flowchart LR
 2. **Milestone release → Fystack custody.** `POST /api/remittance/release` approves the milestone when needed, signs/submits the Trustless Work release, then calls `recordFystackSettlement()`. That reads the MPC wallet’s Stellar USDC balance from Horizon and records a deterministic `fst_...` settlement ID plus `MPC_VERIFIED` / `LIQUIDITY_SHORTFALL` / `FYSTACK_CHECK_FAILED`.
 3. **Released tranche → cash-out → unified receipt.** The release is stored under `escrowId:milestoneIndex`. The sender console offers “Cash out this tranche”, which opens `/cashout?escrowId=...&milestone=...`. `POST /api/remittance/settle-qr` verifies and consumes that tranche, then `lib/receipts.ts` joins `get_receipt`, the Reflector tick, the Fystack settlement ID and the Gaian payment into one proof. A second cash-out of the same tranche returns `409 TRANCH_ALREADY_CASHED_OUT`.
 
-> **Durable stage store:** the tranche store persists to `apps/web/.data/settlement-store.json` (override with `TULAY_STATE_FILE`) so releases and receipts survive restarts on a single Node process. A cash-out reserves the tranche before any order is placed, and the reservation is cleared on failure. In production this would move to Redis/Postgres for multi-instance hosting. The on-chain receipt itself is permanent.
+> **Durable stage store:** the tranche store persists to **Neon Postgres** through Drizzle ORM. The app uses the pooled `DATABASE_URL` for queries and the direct `DATABASE_URL_UNPOOLED` connection for migrations (`npm run db:migrate`). A cash-out reserves the tranche with a conditional SQL `UPDATE` before any order is placed, and the reservation is cleared on failure, so concurrent or multi-instance requests cannot double-settle. The on-chain receipt itself is permanent.
 
 ---
 
@@ -335,9 +335,9 @@ Put `.env.local` in **`apps/web/`** (the Next.js project and the `check:*` scrip
 
 Host environment requirements:
 
-- Fill the platform signer, Trustless Work V2, Gaian and Fystack credentials. `FYSTACK_API_SECRET` (Server Secret HMAC) or `FYSTACK_PRIVATE_KEY_PEM` are the host-friendly Fystack options.
-- Run `npm run check:env` to validate the host setup without printing secrets.
-- Run the app as a **single long-lived Node process** (`npm run build && npm run start`), not serverless, because the tranche store is a JSON file on local disk. `run.bat` launches the local dev server and opens the browser.
+- Fill the platform signer, Trustless Work V2, Gaian, Fystack and Neon Postgres credentials. `FYSTACK_API_SECRET` (Server Secret HMAC) or `FYSTACK_PRIVATE_KEY_PEM` are the host-friendly Fystack options. `DATABASE_URL` is the pooled Neon connection; `DATABASE_URL_UNPOOLED` is the direct connection used by migrations.
+- Run `npm run check:env` to validate the host setup without printing secrets, then `npm run db:migrate` to apply pending Drizzle migrations.
+- `npm run build && npm run start` serves the production build; `run.bat` launches the local dev server and opens the browser.
 - For a deployed domain, set `NEXT_PUBLIC_SMART_ACCOUNT_RP_ID` to that domain and serve over HTTPS so WebAuthn passkeys work.
 - Check the platform testnet wallet holds enough USDC for the escrow total **and** the Gaian cash-out. Live create-escrow refuses early with a clear balance or recipient-trustline error when it does not.
 
@@ -346,16 +346,17 @@ The live default presets total 15 USDC with a 5 USDC first tranche so one stage 
 ### Live testnet checklist
 
 1. `npm run check:env`, `npm run check:trustless` and `npm run check:fystack-treasury` (read-only checks).
-2. Build and start the server and confirm `/status` shows all five integrations **live**.
+2. Build and start the server and confirm `/status` shows all six integrations **live** and `/api/remittance/health` reports `database: "live"`.
 3. Create one small live escrow, release tranche 1, open the cash-out link, request a quote with your real QR Ph payload, and settle.
 4. Re-open the cash-out link to confirm the tranche is marked already cashed out, and keep a backup screen recording of the live run.
-5. Delete `apps/web/.data/settlement-store.json` before a clean rehearsal if you want to clear old tranche records.
+5. Run `npm run check:db` to exercise the Postgres tranche store end to end (insert, atomic reservation race, duplicate rejection, cleanup). To clear old records before a fresh rehearsal, run `TRUNCATE released_tranches, escrow_receipts;` against the direct connection.
 
 ### 3. Live checks
 
 ```bash
 cd apps/web
-npm run check:env            # validate required live testnet env vars
+npm run check:env            # validate required live testnet + Neon env vars
+npm run check:db               # exercise the Postgres tranche store end to end
 npm run check:trustless        # Trustless Work V2 key
 npm run check:escrow           # deploy a live escrow
 npm run check:fund-release     # fund + release a milestone (spends USDC)
@@ -399,7 +400,8 @@ All secrets are server-side. The browser only receives public configuration. See
 
 | Variable | Purpose |
 |---|---|
-| `TULAY_STATE_FILE` | Optional path for the durable JSON tranche/receipt store. Defaults to `apps/web/.data/settlement-store.json`. |
+| `DATABASE_URL` | Pooled Neon Postgres connection used by the app at runtime. |
+| `DATABASE_URL_UNPOOLED` | Direct Neon Postgres connection used by Drizzle migrations (`npm run db:migrate`). |
 | `TULAY_BRIDGE_CONTRACT_ID` | Deployed `TulayBridge` contract for `lock_and_record` / `get_receipt`. |
 | `REFLECTOR_ORACLE_CONTRACT_ID` | Oracle used at `init` time. |
 | `STELLAR_RPC_URL` / `STELLAR_HORIZON_URL` | Soroban RPC and Horizon endpoints. |
@@ -503,7 +505,7 @@ Every feature runs against Stellar testnet:
 - Gaian QR Ph on-chain orders, verification and completed settlements.
 - Multi-corridor quote routing (PH/VN/TH/BR) through the same API shape; VN/TH/BR need real rail payloads for a live payout.
 
-There is no demo mode, demo wallet, simulated Face ID, or deterministic fixture fallback. Missing credentials, failed quotes, failed releases, and timeout errors are surfaced explicitly to the user. Live tranches and receipt pointers persist to `.data/settlement-store.json` across restarts; the on-chain receipt itself is permanent.
+There is no demo mode, demo wallet, simulated Face ID, or deterministic fixture fallback. Missing credentials, failed quotes, failed releases, and timeout errors are surfaced explicitly to the user. Live tranches and receipt pointers persist to Neon Postgres across restarts; the on-chain receipt itself is permanent.
 
 ---
 
@@ -511,7 +513,7 @@ There is no demo mode, demo wallet, simulated Face ID, or deterministic fixture 
 
 - The platform secret is **server-side only**. In production, replace the hot key with a relayer or HSM-backed signer.
 - The remittance API routes are not user-authenticated in this testnet build. They only spend testnet USDC from the platform treasury; add authentication before exposing a funded deployment.
-- The tranche store is a durable JSON file for a single Node process with idempotent release writes and a persisted cash-out reservation. Use Redis/Postgres before running multiple instances or serverless functions.
+- The tranche store lives in Neon Postgres (Drizzle ORM, `pg` pool over the pooled connection). Idempotent release writes (`ON CONFLICT` upsert) and a conditional-UPDATE cash-out reservation prevent double settlement across concurrent requests and instances.
 - A Gaian timeout or failure returns an error and never a placeholder payout. If a live request fails after submission, check the Gaian dashboard/order ID before retrying; the tranche cap is enforced immediately after the quote and before any order or Stellar payment is signed.
 - The Fystack check verifies treasury liquidity; it does not create a withdrawal. A production payout rail would add an explicit withdrawal policy.
 - V2 Trustless Work rejects `C...` approvers/releaseSigners. Tuláy uses a platform `G...` relayer signer. The browser smart account is created with a real WebAuthn passkey, but in this testnet build the platform relayer signs the TulayBridge receipt and submits the release.

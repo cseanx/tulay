@@ -36,6 +36,9 @@ requireAll("TulayBridge + Reflector + USDC contracts", [
   "USDC_ISSUER_TESTNET",
 ]);
 
+// Neon Postgres
+requireAll("Neon Postgres connection", ["DATABASE_URL", "DATABASE_URL_UNPOOLED"]);
+
 // Platform signer
 const platformAddress = read("STELLAR_PLATFORM_ADDRESS");
 const platformSecret = read("STELLAR_PLATFORM_SECRET");

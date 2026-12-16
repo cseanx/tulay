@@ -41,7 +41,7 @@ export async function buildUnifiedReceipt(input: {
   const corridor = input.corridor ?? DEFAULT_CORRIDOR;
   const tranche =
     input.escrowId && typeof input.milestoneIndex === "number"
-      ? getReleasedTranche(input.escrowId, input.milestoneIndex)
+      ? await getReleasedTranche(input.escrowId, input.milestoneIndex)
       : null;
 
   let onChain: ReceiptView | null = null;
@@ -96,6 +96,6 @@ export async function buildUnifiedReceipt(input: {
   };
 }
 
-export function latestTrancheForEscrow(escrowId: string) {
-  return listReleasedTranches(escrowId).at(-1) ?? null;
+export async function latestTrancheForEscrow(escrowId: string) {
+  return (await listReleasedTranches(escrowId)).at(-1) ?? null;
 }

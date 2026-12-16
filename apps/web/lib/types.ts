@@ -155,6 +155,7 @@ export type IntegrationState = "live" | "unconfigured";
 
 export type IntegrationHealth = {
   ok: boolean;
+  database: "live" | "unconfigured" | "error";
   network: string;
   contractId: string | null;
   integrations: {

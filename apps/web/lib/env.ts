@@ -45,10 +45,9 @@ if (!platformAddress && platformSecret) {
 
 export const env = {
   appName: read("NEXT_PUBLIC_APP_NAME", "Tuláy"),
-  stage: {
-    // Durable JSON store for released tranches and receipt references.
-    // Defaults to apps/web/.data/settlement-store.json when empty.
-    stateFile: read("TULAY_STATE_FILE"),
+  database: {
+    url: read("DATABASE_URL"),
+    directUrl: read("DATABASE_URL_UNPOOLED"),
   },
   stellar: {
     network: isTestnet ? "testnet" : "public",
@@ -156,4 +155,5 @@ export const integrationState = {
     env.stellar.bridgeContractId && env.stellar.reflectorOracleContractId
       ? ("live" as const)
       : ("unconfigured" as const),
+  database: env.database.url ? ("live" as const) : ("unconfigured" as const),
 };

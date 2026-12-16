@@ -1,16 +1,12 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  writeFileSync,
-} from "node:fs";
-import path from "node:path";
 
-import { env } from "./env";
+import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
+
+import { getDb } from "./db";
+import { escrowReceipts, releasedTranches } from "./db/schema";
+import type { CorridorCode, FiatCurrency } from "./format";
 import type { ReleasedTranche } from "./types";
 
 export type EscrowReceiptRef = {
@@ -19,107 +15,15 @@ export type EscrowReceiptRef = {
   recordedAt: string;
 };
 
-type SettlementStore = {
-  releases: Map<string, ReleasedTranche>;
-  receipts: Map<string, EscrowReceiptRef>;
-};
-
-type PersistedStore = {
-  version: 1;
-  releases: ReleasedTranche[];
-  receipts: Array<[string, EscrowReceiptRef]>;
-};
-
-const globalForStore = globalThis as typeof globalThis & {
-  __tulaySettlementStore?: SettlementStore;
-  __tulaySettlementStoreWarned?: boolean;
-};
-
-function stateFilePath(): string {
-  if (env.stage.stateFile) return path.resolve(env.stage.stateFile);
-  return path.join(process.cwd(), ".data", "settlement-store.json");
+function trancheKey(escrowId: string, milestoneIndex: number): string {
+  return `${escrowId}:${milestoneIndex}`;
 }
 
-function loadStore(): SettlementStore {
-  const empty: SettlementStore = { releases: new Map(), receipts: new Map() };
-  const file = stateFilePath();
-
-  try {
-    if (!existsSync(file)) return empty;
-    const raw = JSON.parse(readFileSync(file, "utf8")) as Partial<PersistedStore>;
-
-    if (Array.isArray(raw.releases)) {
-      for (const tranche of raw.releases) {
-        if (
-          tranche &&
-          typeof tranche.escrowId === "string" &&
-          Number.isInteger(tranche.milestoneIndex)
-        ) {
-          empty.releases.set(
-            trancheKey(tranche.escrowId, tranche.milestoneIndex),
-            tranche,
-          );
-        }
-      }
-    }
-
-    if (Array.isArray(raw.receipts)) {
-      for (const entry of raw.receipts) {
-        if (
-          Array.isArray(entry) &&
-          typeof entry[0] === "string" &&
-          entry[1] &&
-          typeof entry[1].txHash === "string"
-        ) {
-          empty.receipts.set(entry[0], entry[1]);
-        }
-      }
-    }
-
-    return empty;
-  } catch (error) {
-    console.error(
-      `Could not read settlement store at ${file}; starting with an empty in-memory store:`,
-      error,
-    );
-    return empty;
-  }
-}
-
-const store: SettlementStore = (globalForStore.__tulaySettlementStore ??=
-  loadStore());
-
-function persistStore(): void {
-  const file = stateFilePath();
-  const payload: PersistedStore = {
-    version: 1,
-    releases: [...store.releases.values()],
-    receipts: [...store.receipts.entries()],
-  };
-
-  try {
-    mkdirSync(path.dirname(file), { recursive: true });
-    const temp = `${file}.${process.pid}.tmp`;
-    writeFileSync(temp, JSON.stringify(payload, null, 2), "utf8");
-    renameSync(temp, file);
-  } catch (error) {
-    if (!globalForStore.__tulaySettlementStoreWarned) {
-      globalForStore.__tulaySettlementStoreWarned = true;
-      console.error(
-        `Could not persist settlement store to ${file}; continuing in memory:`,
-        error,
-      );
-    }
-  }
-}
+export { trancheKey };
 
 export function stableId(prefix: string, ...parts: Array<string | number>): string {
   const hash = createHash("sha256").update(parts.join(":")).digest("hex");
   return `${prefix}_${hash.slice(0, 24)}`;
-}
-
-export function trancheKey(escrowId: string, milestoneIndex: number): string {
-  return `${escrowId}:${milestoneIndex}`;
 }
 
 export function fystackSettlementIdFor(
@@ -129,57 +33,146 @@ export function fystackSettlementIdFor(
   return stableId("fst", escrowId, milestoneIndex);
 }
 
-export function rememberEscrowReceipt(
+type TrancheRow = typeof releasedTranches.$inferSelect;
+
+function rowToTranche(row: TrancheRow): ReleasedTranche {
+  const cashout =
+    row.cashoutOrderId &&
+    row.cashoutSettledAt &&
+    row.cashoutLocalAmount &&
+    row.cashoutLocalCurrency &&
+    row.cashoutCorridor
+      ? {
+          orderId: row.cashoutOrderId,
+          txHash: row.cashoutTxHash ?? null,
+          localAmount: row.cashoutLocalAmount,
+          localCurrency: row.cashoutLocalCurrency as FiatCurrency,
+          corridor: row.cashoutCorridor as CorridorCode,
+          settledAt: row.cashoutSettledAt.toISOString(),
+        }
+      : null;
+
+  return {
+    escrowId: row.escrowId,
+    contractId: row.contractId,
+    milestoneIndex: row.milestoneIndex,
+    amountUsdc: Number(row.amountUsdc),
+    releasedAt: row.releasedAt.toISOString(),
+    txHash: row.txHash ?? null,
+    explorerUrl: row.explorerUrl ?? null,
+    fystackSettlementId: row.fystackSettlementId ?? null,
+    custodyStatus: row.custodyStatus,
+    treasuryUsdc: row.treasuryUsdc === null ? null : Number(row.treasuryUsdc),
+    cashoutPending: row.cashoutPendingStartedAt
+      ? { startedAt: row.cashoutPendingStartedAt.toISOString() }
+      : null,
+    cashout,
+  };
+}
+
+export async function rememberEscrowReceipt(
   escrowId: string,
   ref: EscrowReceiptRef,
-): void {
-  store.receipts.set(escrowId, ref);
-  persistStore();
+): Promise<void> {
+  const recordedAt = new Date(ref.recordedAt);
+  await getDb()
+    .insert(escrowReceipts)
+    .values({
+      escrowId,
+      txHash: ref.txHash,
+      explorerUrl: ref.explorerUrl,
+      recordedAt: Number.isNaN(recordedAt.getTime()) ? new Date() : recordedAt,
+    })
+    .onConflictDoUpdate({
+      target: escrowReceipts.escrowId,
+      set: {
+        txHash: ref.txHash,
+        explorerUrl: ref.explorerUrl,
+        recordedAt: Number.isNaN(recordedAt.getTime()) ? new Date() : recordedAt,
+      },
+    });
 }
 
-export function getEscrowReceipt(escrowId: string): EscrowReceiptRef | null {
-  return store.receipts.get(escrowId) ?? null;
-}
-
-export function recordReleasedTranche(
-  input: Omit<ReleasedTranche, "cashout" | "cashoutPending">,
-): ReleasedTranche {
-  const key = trancheKey(input.escrowId, input.milestoneIndex);
-  const existing = store.releases.get(key);
-
-  if (existing) {
-    const merged: ReleasedTranche = {
-      ...existing,
-      ...input,
-      cashout: existing.cashout,
-      cashoutPending: existing.cashoutPending ?? null,
-    };
-    store.releases.set(key, merged);
-    persistStore();
-    return merged;
-  }
-
-  const tranche: ReleasedTranche = {
-    ...input,
-    cashoutPending: null,
-    cashout: null,
+export async function getEscrowReceipt(
+  escrowId: string,
+): Promise<EscrowReceiptRef | null> {
+  const rows = await getDb()
+    .select()
+    .from(escrowReceipts)
+    .where(eq(escrowReceipts.escrowId, escrowId))
+    .limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    txHash: row.txHash,
+    explorerUrl: row.explorerUrl ?? null,
+    recordedAt: row.recordedAt.toISOString(),
   };
-  store.releases.set(key, tranche);
-  persistStore();
-  return tranche;
 }
 
-export function getReleasedTranche(
+export async function recordReleasedTranche(
+  input: Omit<ReleasedTranche, "cashout" | "cashoutPending">,
+): Promise<ReleasedTranche> {
+  const values = {
+    escrowId: input.escrowId,
+    milestoneIndex: input.milestoneIndex,
+    contractId: input.contractId,
+    amountUsdc: String(input.amountUsdc),
+    releasedAt: new Date(input.releasedAt),
+    txHash: input.txHash,
+    explorerUrl: input.explorerUrl,
+    fystackSettlementId: input.fystackSettlementId,
+    custodyStatus: input.custodyStatus,
+    treasuryUsdc: input.treasuryUsdc === null ? null : String(input.treasuryUsdc),
+  };
+
+  const rows = await getDb()
+    .insert(releasedTranches)
+    .values(values)
+    .onConflictDoUpdate({
+      target: [releasedTranches.escrowId, releasedTranches.milestoneIndex],
+      set: {
+        contractId: values.contractId,
+        amountUsdc: values.amountUsdc,
+        releasedAt: values.releasedAt,
+        txHash: values.txHash,
+        explorerUrl: values.explorerUrl,
+        fystackSettlementId: values.fystackSettlementId,
+        custodyStatus: values.custodyStatus,
+        treasuryUsdc: values.treasuryUsdc,
+      },
+    })
+    .returning();
+
+  return rowToTranche(rows[0]);
+}
+
+export async function getReleasedTranche(
   escrowId: string,
   milestoneIndex: number,
-): ReleasedTranche | null {
-  return store.releases.get(trancheKey(escrowId, milestoneIndex)) ?? null;
+): Promise<ReleasedTranche | null> {
+  const rows = await getDb()
+    .select()
+    .from(releasedTranches)
+    .where(
+      and(
+        eq(releasedTranches.escrowId, escrowId),
+        eq(releasedTranches.milestoneIndex, milestoneIndex),
+      ),
+    )
+    .limit(1);
+  return rows[0] ? rowToTranche(rows[0]) : null;
 }
 
-export function listReleasedTranches(escrowId: string): ReleasedTranche[] {
-  return [...store.releases.values()]
-    .filter((tranche) => tranche.escrowId === escrowId)
-    .sort((a, b) => a.milestoneIndex - b.milestoneIndex);
+export async function listReleasedTranches(
+  escrowId: string,
+): Promise<ReleasedTranche[]> {
+  const rows = await getDb()
+    .select()
+    .from(releasedTranches)
+    .where(eq(releasedTranches.escrowId, escrowId))
+    .orderBy(asc(releasedTranches.milestoneIndex));
+  return rows.map(rowToTranche);
 }
 
 export type TrancheReservationResult =
@@ -187,63 +180,83 @@ export type TrancheReservationResult =
   | { ok: false; reason: "not_found" | "already_cashed_out" | "pending" };
 
 /**
- * Atomically claims an open tranche for one in-flight cash-out and persists
- * the pending marker so a restart or concurrent request cannot spend it twice.
+ * Atomically claims an open tranche for one in-flight cash-out. The SQL
+ * conditional update is the lock: concurrent requests cannot both reserve it.
  */
-export function reserveTrancheCashout(
+export async function reserveTrancheCashout(
   escrowId: string,
   milestoneIndex: number,
-): TrancheReservationResult {
-  const key = trancheKey(escrowId, milestoneIndex);
-  const existing = store.releases.get(key);
+): Promise<TrancheReservationResult> {
+  const updated = await getDb()
+    .update(releasedTranches)
+    .set({ cashoutPendingStartedAt: new Date() })
+    .where(
+      and(
+        eq(releasedTranches.escrowId, escrowId),
+        eq(releasedTranches.milestoneIndex, milestoneIndex),
+        isNull(releasedTranches.cashoutOrderId),
+        isNull(releasedTranches.cashoutPendingStartedAt),
+      ),
+    )
+    .returning();
 
+  if (updated[0]) {
+    return { ok: true, tranche: rowToTranche(updated[0]) };
+  }
+
+  const existing = await getReleasedTranche(escrowId, milestoneIndex);
   if (!existing) return { ok: false, reason: "not_found" };
   if (existing.cashout) return { ok: false, reason: "already_cashed_out" };
-  if (existing.cashoutPending) return { ok: false, reason: "pending" };
-
-  const reserved: ReleasedTranche = {
-    ...existing,
-    cashoutPending: { startedAt: new Date().toISOString() },
-  };
-  store.releases.set(key, reserved);
-  persistStore();
-  return { ok: true, tranche: reserved };
+  return { ok: false, reason: "pending" };
 }
 
-export function clearTrancheCashoutPending(
+export async function clearTrancheCashoutPending(
   escrowId: string,
   milestoneIndex: number,
-): void {
-  const key = trancheKey(escrowId, milestoneIndex);
-  const existing = store.releases.get(key);
-  if (!existing || existing.cashout || !existing.cashoutPending) return;
-
-  store.releases.set(key, { ...existing, cashoutPending: null });
-  persistStore();
+): Promise<void> {
+  await getDb()
+    .update(releasedTranches)
+    .set({ cashoutPendingStartedAt: null })
+    .where(
+      and(
+        eq(releasedTranches.escrowId, escrowId),
+        eq(releasedTranches.milestoneIndex, milestoneIndex),
+        isNull(releasedTranches.cashoutOrderId),
+        isNotNull(releasedTranches.cashoutPendingStartedAt),
+      ),
+    );
 }
 
-export function markTrancheCashedOut(
+export async function markTrancheCashedOut(
   escrowId: string,
   milestoneIndex: number,
   cashout: NonNullable<ReleasedTranche["cashout"]>,
-): ReleasedTranche | null {
-  const key = trancheKey(escrowId, milestoneIndex);
-  const existing = store.releases.get(key);
-  if (!existing) return null;
+): Promise<ReleasedTranche | null> {
+  const rows = await getDb()
+    .update(releasedTranches)
+    .set({
+      cashoutPendingStartedAt: null,
+      cashoutOrderId: cashout.orderId,
+      cashoutTxHash: cashout.txHash,
+      cashoutLocalAmount: cashout.localAmount,
+      cashoutLocalCurrency: cashout.localCurrency,
+      cashoutCorridor: cashout.corridor,
+      cashoutSettledAt: new Date(cashout.settledAt),
+    })
+    .where(
+      and(
+        eq(releasedTranches.escrowId, escrowId),
+        eq(releasedTranches.milestoneIndex, milestoneIndex),
+      ),
+    )
+    .returning();
 
-  const updated: ReleasedTranche = {
-    ...existing,
-    cashoutPending: null,
-    cashout,
-  };
-  store.releases.set(key, updated);
-  persistStore();
-  return updated;
+  return rows[0] ? rowToTranche(rows[0]) : null;
 }
 
 /** Test helper; not exposed over HTTP. */
-export function resetSettlementStore(): void {
-  store.releases.clear();
-  store.receipts.clear();
-  persistStore();
+export async function resetSettlementStore(): Promise<void> {
+  const db = getDb();
+  await db.delete(releasedTranches);
+  await db.delete(escrowReceipts);
 }

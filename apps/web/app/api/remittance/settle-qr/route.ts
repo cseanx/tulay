@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
   let reservationHeld = false;
 
   if (hasTrancheLink) {
-    const existing = getReleasedTranche(escrowId!, milestoneIndex!);
+    const existing = await getReleasedTranche(escrowId!, milestoneIndex!);
 
     if (!existing) {
       return NextResponse.json(
@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const reservation = reserveTrancheCashout(escrowId!, milestoneIndex!);
+    const reservation = await reserveTrancheCashout(escrowId!, milestoneIndex!);
 
     if (!reservation.ok) {
       if (reservation.reason === "already_cashed_out") {
@@ -103,9 +103,9 @@ export async function POST(request: NextRequest) {
     reservationHeld = true;
   }
 
-  function releaseReservation(): void {
+  async function releaseReservation(): Promise<void> {
     if (reservationHeld && escrowId && milestoneIndex !== undefined) {
-      clearTrancheCashoutPending(escrowId, milestoneIndex);
+      await clearTrancheCashoutPending(escrowId, milestoneIndex);
       reservationHeld = false;
     }
   }
@@ -165,7 +165,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (tranche) {
-      markTrancheCashedOut(escrowId!, milestoneIndex!, {
+      await markTrancheCashedOut(escrowId!, milestoneIndex!, {
         orderId: result.finalOrder.orderId,
         txHash: result.transactionHash ?? null,
         localAmount: payout.localAmount,
@@ -195,6 +195,6 @@ export async function POST(request: NextRequest) {
       { status: appError.status },
     );
   } finally {
-    releaseReservation();
+    await releaseReservation();
   }
 }

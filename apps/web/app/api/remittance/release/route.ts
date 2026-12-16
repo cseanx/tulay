@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     ok: true,
     escrowId,
-    tranches: listReleasedTranches(escrowId),
+    tranches: await listReleasedTranches(escrowId),
   });
 }
 
@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
 
   // Idempotent retry: never submit a second Trustless Work release for a
   // milestone that is already recorded in the durable tranche store.
-  const existing = getReleasedTranche(escrowId, milestoneIndex);
+  const existing = await getReleasedTranche(escrowId, milestoneIndex);
   if (existing) {
     return NextResponse.json({
       ok: true,
@@ -178,7 +178,7 @@ export async function POST(request: NextRequest) {
     }
 
     const explorerUrl = stellarExpertTxUrl(release.txHash);
-    const tranche = recordReleasedTranche({
+    const tranche = await recordReleasedTranche({
       escrowId,
       contractId: parsed.data.contractId,
       milestoneIndex,

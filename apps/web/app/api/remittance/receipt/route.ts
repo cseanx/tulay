@@ -65,8 +65,8 @@ export async function GET(request: NextRequest) {
 
     const tranche =
       milestoneIndex !== undefined
-        ? getReleasedTranche(escrowId, milestoneIndex)
-        : latestTrancheForEscrow(escrowId);
+        ? await getReleasedTranche(escrowId, milestoneIndex)
+        : await latestTrancheForEscrow(escrowId);
 
     const explorerUrl =
       receipt.explorerUrl ??

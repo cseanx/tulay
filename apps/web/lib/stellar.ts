@@ -117,7 +117,7 @@ export async function readReceipt(
   );
   const corridor = corridorFromPayoutRail(payoutRail);
   const config = corridorConfig(corridor);
-  const receiptTx = getEscrowReceipt(escrowId);
+  const receiptTx = await getEscrowReceipt(escrowId);
 
   return {
     escrowId: String(pick(raw, "escrow_id", "escrowId") ?? escrowId),
@@ -273,7 +273,7 @@ export async function recordEscrowReceipt(
         : undefined,
     };
 
-    rememberEscrowReceipt(input.escrowId, {
+    await rememberEscrowReceipt(input.escrowId, {
       txHash: sent.hash,
       explorerUrl,
       recordedAt: summary.recordedAt,

@@ -36,3 +36,4 @@ apps/web/.data
 .DS_Store
 *.log
 *.pem
+.neon

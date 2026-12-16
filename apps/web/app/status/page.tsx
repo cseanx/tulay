@@ -55,6 +55,13 @@ const INTEGRATIONS = [
     detail: "SEP-40 tick + TulayBridge receipt",
     note: "The testnet contract and oracle are configured. Receipts are read live from TulayBridge via RPC simulation.",
   },
+  {
+    key: "database",
+    name: "Neon Postgres",
+    state: integrationState.database,
+    detail: "Durable store · Drizzle ORM + pg",
+    note: "Escrow receipts and released tranches persist through the pooled Neon connection; migrations run on the direct connection. /api/remittance/health pings the database on every request.",
+  },
 ] as const;
 
 const GATES = [
@@ -68,7 +75,7 @@ const GATES = [
   {
     title: "Live stage guardrails",
     detail:
-      "Released tranches are persisted to disk, cash-out is reserved before any order is placed, and a second settlement of the same tranche is rejected.",
+      "Released tranches and escrow receipts persist to Neon Postgres, cash-out reserves the tranche with a conditional UPDATE before any order is placed, and a second settlement of the same tranche is rejected.",
     tone: "success" as const,
     label: "Done",
   },
