@@ -130,6 +130,13 @@ export function CashoutConsole() {
         };
         if (cancelled) return;
 
+        if (response.status === 401) {
+          setNotice(
+            "Unlock the live demo from the header to load this released tranche.",
+          );
+          return;
+        }
+
         const found =
           milestoneIndex !== undefined
             ? payload.tranches?.find(

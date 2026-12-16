@@ -342,6 +342,7 @@ The live default presets total 15 USDC with a 5 USDC first tranche so one stage 
 3. Build with live flags (`TULAY_DEMO=0`, `NEXT_PUBLIC_TULAY_DEMO=0`), start the server, unlock the header with the stage access code, and confirm `/status` shows **Live mode**.
 4. Create one small live escrow, release tranche 1, open the cash-out link, request a quote with your real QR Ph payload, and settle.
 5. Re-open the cash-out link to confirm the tranche is marked already cashed out, and keep a backup screen recording of the live run.
+6. Delete `apps/web/.data/settlement-store.json` before a clean rehearsal if you want to clear old tranche records.
 
 ### 3. Live checks
 
@@ -409,6 +410,7 @@ All secrets are server-side. The browser only receives public configuration. See
 | `NEXT_PUBLIC_SMART_ACCOUNT_WASM_HASH` | OpenZeppelin stellar-accounts v0.8.0 testnet WASM hash. |
 | `NEXT_PUBLIC_WEBAUTHN_VERIFIER_ADDRESS` | Testnet WebAuthn verifier contract. |
 | `NEXT_PUBLIC_SMART_ACCOUNT_RELAYER_URL` | Public relayer proxy for fee sponsorship. |
+| `NEXT_PUBLIC_SMART_ACCOUNT_RP_ID` | WebAuthn relying-party ID; set to the deployed domain so passkeys work outside localhost. |
 
 **Live vs sandbox:** live mode needs the platform signer, Trustless Work key, Gaian keys/user and (for the custody check) Fystack keys + wallet ID. Missing any of them degrades that leg to a labelled sandbox fallback; it never silently claims a live payout.
 

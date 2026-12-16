@@ -62,9 +62,12 @@ export function isStageAuthorized(request: NextRequest): boolean {
 }
 
 export function isSecureRequest(request: NextRequest): boolean {
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim();
   return (
-    request.nextUrl.protocol === "https:" ||
-    request.headers.get("x-forwarded-proto") === "https"
+    request.nextUrl.protocol === "https:" || forwardedProto === "https"
   );
 }
 

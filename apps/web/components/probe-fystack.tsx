@@ -46,7 +46,10 @@ export function ProbeFystack() {
       };
 
       if (!response.ok || !payload.ok) {
-        throw new Error(payload.error ?? payload.hint ?? "Probe failed.");
+        throw new Error(
+          [payload.error, payload.hint].filter(Boolean).join(" — ") ||
+            "Probe failed.",
+        );
       }
 
       setResult(payload as ProbeResult);
