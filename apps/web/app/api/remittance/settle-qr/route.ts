@@ -15,10 +15,14 @@ import {
   getReleasedTranche,
   markTrancheCashedOut,
 } from "@/lib/settlement-store";
+import { stageAccessBlockResponse } from "@/lib/stage-access";
 
 export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
+  const blocked = stageAccessBlockResponse(request);
+  if (blocked) return blocked;
+
   const body = await request.json().catch(() => null);
   const parsed = settleQrSchema.safeParse(body);
 

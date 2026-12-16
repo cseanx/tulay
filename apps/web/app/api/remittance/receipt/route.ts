@@ -8,11 +8,15 @@ import {
   loadReceiptForEscrow,
 } from "@/lib/receipts";
 import { getReleasedTranche } from "@/lib/settlement-store";
+import { stageAccessBlockResponse } from "@/lib/stage-access";
 import { stellarExpertTxUrl } from "@/lib/stellar";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
+  const blocked = stageAccessBlockResponse(request);
+  if (blocked) return blocked;
+
   const escrowId = request.nextUrl.searchParams.get("escrowId");
   const amountParam = request.nextUrl.searchParams.get("amountUsdc");
   const country = corridorFromCountry(

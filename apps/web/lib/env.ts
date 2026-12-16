@@ -51,6 +51,14 @@ export const isDemoMode = !liveRequested || !hasAnyLiveCredential;
 export const env = {
   demoMode: isDemoMode,
   appName: read("NEXT_PUBLIC_APP_NAME", "Tuláy"),
+  stage: {
+    // Live mode requires this code before any API call can spend testnet USDC
+    // through the platform signer. Demo mode never requires it.
+    accessCode: read("TULAY_STAGE_ACCESS_CODE"),
+    // Durable JSON store for released tranches and receipt references.
+    // Defaults to apps/web/.data/settlement-store.json when empty.
+    stateFile: read("TULAY_STATE_FILE"),
+  },
   stellar: {
     network: isTestnet ? "testnet" : "public",
     explorerBase: isTestnet

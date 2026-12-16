@@ -5,10 +5,14 @@ import { env } from "@/lib/env";
 import { toAppError } from "@/lib/errors";
 import { probeStellarSupport } from "@/lib/fystack";
 import { probeFystackSchema } from "@/lib/schemas";
+import { stageAccessBlockResponse } from "@/lib/stage-access";
 
 export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
+  const blocked = stageAccessBlockResponse(request);
+  if (blocked) return blocked;
+
   const body = await request.json().catch(() => ({}));
   const parsed = probeFystackSchema.safeParse(body);
 

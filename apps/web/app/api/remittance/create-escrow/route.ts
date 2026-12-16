@@ -6,11 +6,15 @@ import { createEscrow, isTrustlessWorkConfigured } from "@/lib/escrow";
 import { toAppError } from "@/lib/errors";
 import { corridorConfig } from "@/lib/format";
 import { createEscrowSchema } from "@/lib/schemas";
+import { stageAccessBlockResponse } from "@/lib/stage-access";
 import { recordEscrowReceipt } from "@/lib/stellar";
 
 export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
+  const blocked = stageAccessBlockResponse(request);
+  if (blocked) return blocked;
+
   const body = await request.json().catch(() => null);
   const parsed = createEscrowSchema.safeParse(body);
 
