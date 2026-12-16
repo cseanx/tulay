@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { demoFystackProbe } from "@/lib/demo";
 import { env } from "@/lib/env";
 import { toAppError } from "@/lib/errors";
-import { probeStellarSupport } from "@/lib/fystack";
+import { isFystackConfigured, probeStellarSupport } from "@/lib/fystack";
 import { probeFystackSchema } from "@/lib/schemas";
 import { stageAccessBlockResponse } from "@/lib/stage-access";
 
@@ -29,14 +29,18 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    if (env.demoMode) {
+    if (env.demoMode || !isFystackConfigured()) {
       return NextResponse.json({
         ok: true,
+        fallbackReason:
+          "SIMULATED SANDBOX: Fystack credentials are not configured.",
         ...demoFystackProbe(),
       });
     }
 
-    const probe = await probeStellarSupport(parsed.data.walletId);
+    const probe = await probeStellarSupport(
+      parsed.data.walletId || env.fystack.walletId || undefined,
+    );
 
     return NextResponse.json({
       ok: true,

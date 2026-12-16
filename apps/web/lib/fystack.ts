@@ -130,7 +130,9 @@ function summarizeAsset(asset: WalletAsset): AssetSummary {
 }
 
 export async function probeStellarSupport(walletId?: string) {
-  let resolvedWalletId = walletId;
+  // Prefer the configured treasury wallet. Only create a probe wallet when
+  // neither the caller nor the environment names an existing wallet.
+  let resolvedWalletId = walletId || env.fystack.walletId || undefined;
 
   if (!resolvedWalletId) {
     const wallet = await createMpcWallet("Tuláy Stellar probe");

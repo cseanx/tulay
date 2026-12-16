@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { assertLiveEscrowFunding } from "@/lib/balances";
 import { demoEscrow } from "@/lib/demo";
 import { env } from "@/lib/env";
 import { createEscrow, isTrustlessWorkConfigured } from "@/lib/escrow";
@@ -49,6 +50,15 @@ export async function POST(request: NextRequest) {
         }),
       });
     }
+
+    const totalUsdc = parsed.data.milestones.reduce(
+      (sum, milestone) => sum + milestone.amountUsdc,
+      0,
+    );
+    await assertLiveEscrowFunding({
+      totalUsdc,
+      recipientAddress: parsed.data.recipientAddress,
+    });
 
     const escrow = await createEscrow({
       ...parsed.data,

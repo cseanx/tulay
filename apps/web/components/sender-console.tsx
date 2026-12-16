@@ -21,7 +21,7 @@ import {
 
 import { Badge, Button, Card, Divider, Field, Input, Spinner, Stat } from "@/components/ui";
 import { FlowSteps } from "@/components/flow-steps";
-import { DEMO_MILESTONES, DEMO_RECIPIENT, DEMO_SENDER } from "@/lib/demo";
+import { DEMO_RECIPIENT, DEMO_SENDER } from "@/lib/demo";
 import {
   CORRIDOR_CODES,
   CORRIDORS,
@@ -46,6 +46,8 @@ type EscrowPreset = {
   title: string;
   description: string;
   milestones: MilestoneInput[];
+  /** Small amounts that fit the funded testnet treasury for a live stage run. */
+  liveMilestones: MilestoneInput[];
 };
 
 const ESCROW_PRESETS: EscrowPreset[] = [
@@ -60,6 +62,11 @@ const ESCROW_PRESETS: EscrowPreset[] = [
       { description: "Living costs and utilities", amountUsdc: 100 },
       { description: "Education — final tranche", amountUsdc: 50 },
     ],
+    liveMilestones: [
+      { description: "Family support — first tranche", amountUsdc: 5 },
+      { description: "Living costs and utilities", amountUsdc: 5 },
+      { description: "Education — final tranche", amountUsdc: 5 },
+    ],
   },
   {
     key: "work",
@@ -72,6 +79,11 @@ const ESCROW_PRESETS: EscrowPreset[] = [
       { description: "Production design", amountUsdc: 150 },
       { description: "Handoff and support", amountUsdc: 50 },
     ],
+    liveMilestones: [
+      { description: "Discovery and wireframes", amountUsdc: 5 },
+      { description: "Production design", amountUsdc: 5 },
+      { description: "Handoff and support", amountUsdc: 5 },
+    ],
   },
   {
     key: "merchant",
@@ -83,8 +95,25 @@ const ESCROW_PRESETS: EscrowPreset[] = [
       { description: "Inventory deposit", amountUsdc: 400 },
       { description: "Logistics and delivery", amountUsdc: 300 },
     ],
+    liveMilestones: [
+      { description: "Inventory deposit", amountUsdc: 10 },
+      { description: "Logistics and delivery", amountUsdc: 5 },
+    ],
   },
 ];
+
+function presetMilestones(preset: EscrowPreset): MilestoneInput[] {
+  return (isDemo ? preset.milestones : preset.liveMilestones).map((milestone) => ({
+    ...milestone,
+  }));
+}
+
+function apiErrorMessage(
+  payload: { error?: string; hint?: string },
+  fallback: string,
+): string {
+  return [payload.error, payload.hint].filter(Boolean).join(" — ") || fallback;
+}
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -100,8 +129,9 @@ export function SenderConsole() {
   const [title, setTitle] = useState(ESCROW_PRESETS[0].title);
   const [description, setDescription] = useState(ESCROW_PRESETS[0].description);
   const [payoutCorridor, setPayoutCorridor] = useState<CorridorCode>("PH");
-  const [milestones, setMilestones] =
-    useState<MilestoneInput[]>(DEMO_MILESTONES);
+  const [milestones, setMilestones] = useState<MilestoneInput[]>(() =>
+    presetMilestones(ESCROW_PRESETS[0]),
+  );
   const corridor = corridorConfig(payoutCorridor);
 
   const [escrow, setEscrow] = useState<EscrowView | null>(null);
@@ -162,6 +192,10 @@ export function SenderConsole() {
   }
 
   async function runBiometric<T>(label: string, action: () => Promise<T>) {
+    // The Face ID ceremony is a labelled demo animation only. Live testnet
+    // actions submit through the platform relayer behind the stage access gate.
+    if (!isDemo) return action();
+
     setBiometric("checking");
     setBiometricLabel(label);
     await sleep(isDemo ? 850 : 250);
@@ -178,7 +212,7 @@ export function SenderConsole() {
   function applyPreset(preset: EscrowPreset) {
     setTitle(preset.title);
     setDescription(preset.description);
-    setMilestones(preset.milestones.map((milestone) => ({ ...milestone })));
+    setMilestones(presetMilestones(preset));
     setEscrow(null);
     setReleased([]);
     setReceipt(null);
@@ -245,7 +279,7 @@ export function SenderConsole() {
         };
 
         if (!response.ok || !payload.escrow) {
-          throw new Error(payload.error ?? payload.hint ?? "Escrow creation failed.");
+          throw new Error(apiErrorMessage(payload, "Escrow creation failed."));
         }
 
         setEscrow(payload.escrow);
@@ -302,7 +336,7 @@ export function SenderConsole() {
           };
 
           if (!response.ok || !payload.ok) {
-            throw new Error(payload.error ?? payload.hint ?? "Release failed.");
+            throw new Error(apiErrorMessage(payload, "Release failed."));
           }
 
           if (payload.requiresSignature) {
@@ -375,7 +409,9 @@ export function SenderConsole() {
         <div>
           <Badge tone="info">Sender side</Badge>
           <h1 className="mt-5 max-w-2xl font-serif text-4xl leading-tight tracking-[-0.03em] sm:text-5xl">
-            Lock a cross-border payment with Face ID.
+            {isDemo
+              ? "Lock a cross-border payment with Face ID."
+              : "Lock a cross-border payment from your smart account."}
           </h1>
           <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
             Split a family remittance, remote-work grant, or merchant payment
@@ -385,12 +421,12 @@ export function SenderConsole() {
         </div>
         <div className="rounded-2xl border border-border bg-card/70 p-4 text-xs text-muted-foreground">
           <p className="font-semibold text-foreground">
-            {isDemo ? "Demo wallet" : "Live smart account"}
+            {isDemo ? "Demo wallet" : "Live testnet"}
           </p>
           <p className="mt-1">
             {isDemo
               ? "Simulated Face ID and fixtures. No funds move."
-              : "The relayer proxy sponsors fees; the browser holds the passkey."}
+              : "Passkey smart account + platform relayer. Small testnet USDC amounts; live actions need the stage access code."}
           </p>
         </div>
       </div>
@@ -429,7 +465,9 @@ export function SenderConsole() {
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                   1 · Sender wallet
                 </p>
-                <h2 className="mt-2 font-serif text-2xl">Face ID, not a seed phrase</h2>
+                <h2 className="mt-2 font-serif text-2xl">
+                  {isDemo ? "Face ID, not a seed phrase" : "Passkey smart account, no seed phrase"}
+                </h2>
               </div>
               <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
                 <Fingerprint className="h-5 w-5" />
@@ -537,6 +575,15 @@ export function SenderConsole() {
                 </Button>
               ))}
             </div>
+            {!isDemo ? (
+              <p className="mt-3 rounded-xl border border-info/20 bg-info/5 p-3 text-xs leading-5 text-info">
+                Live testnet presets total 15 USDC so the platform treasury can
+                fund the escrow and also cover the Gaian cash-out. The platform
+                G... relayer signs the Trustless Work escrow and the
+                TulayBridge receipt; this browser is authorized by the stage
+                access code.
+              </p>
+            ) : null}
 
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <Field label="Recipient name">
@@ -598,7 +645,10 @@ export function SenderConsole() {
                   onClick={() =>
                     setMilestones((current) => [
                       ...current,
-                      { description: "New milestone", amountUsdc: 25 },
+                      {
+                        description: "New milestone",
+                        amountUsdc: isDemo ? 25 : 5,
+                      },
                     ])
                   }
                 >
@@ -744,8 +794,9 @@ export function SenderConsole() {
                   <span className="font-mono text-foreground">
                     {shortAddress(escrow.approver)}
                   </span>{" "}
-                  · G... account, passkey-gated. Trustless Work V2 does not accept
-                  a C... approver.
+                  · {isDemo
+                    ? "simulated G... release signer. Trustless Work V2 does not accept a C... approver."
+                    : "G... platform relayer. Trustless Work V2 does not accept a C... approver; live requests are protected by the stage access code."}
                 </p>
 
                 {escrow.bridgeReceipt ? (
@@ -899,8 +950,9 @@ export function SenderConsole() {
                 </p>
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">
                   Connect the wallet, define the tranches, then lock the total.
-                  The sender’s C... account authorizes the receipt; the escrow’s
-                  G... signer executes the release behind the Face ID gate.
+                  {isDemo
+                    ? " The simulated Face ID gate authorizes the demo receipt and escrow release."
+                    : " The platform G... relayer submits the Trustless Work escrow and TulayBridge receipt behind the stage access gate."}
                 </p>
               </div>
             )}
