@@ -23,6 +23,8 @@ export type CorridorConfig = {
   beneficiary: string;
   qrHint: string;
   payoutRail: string;
+  /** Sample payload for the clearly labelled sandbox flow. PH is a real QR-shaped sample; READY corridors are sandbox placeholders. */
+  demoQr: string;
 };
 
 export const CORRIDOR_CODES = ["PH", "VN", "TH", "BR"] as const;
@@ -48,6 +50,8 @@ export const CORRIDORS: Record<CorridorCode, CorridorConfig> = {
     beneficiary: "Maria Santos",
     qrHint: "Maya / GCash / QR Ph string",
     payoutRail: "QRPH",
+    demoQr:
+      "351CENTURY6006MAKATI62560014com.paymaya.qr0522WDCgPhz9nBDmiwXCC47XLe0708222859336304E411",
   },
   VN: {
     code: "VN",
@@ -65,6 +69,7 @@ export const CORRIDORS: Record<CorridorCode, CorridorConfig> = {
     beneficiary: "Nguyen Minh Anh",
     qrHint: "VietQR / napas 247 payload",
     payoutRail: "VIETQR",
+    demoQr: "TULAY-SANDBOX-VN-VIETQR-DEMO-PAYLOAD-000000",
   },
   TH: {
     code: "TH",
@@ -82,6 +87,7 @@ export const CORRIDORS: Record<CorridorCode, CorridorConfig> = {
     beneficiary: "Siriporn Chai",
     qrHint: "PromptPay / Thai QR payload",
     payoutRail: "PROMPTPAY",
+    demoQr: "TULAY-SANDBOX-TH-PROMPTPAY-DEMO-PAYLOAD-000000",
   },
   BR: {
     code: "BR",
@@ -99,6 +105,7 @@ export const CORRIDORS: Record<CorridorCode, CorridorConfig> = {
     beneficiary: "Ana Souza",
     qrHint: "Pix copia e cola / BR Code payload",
     payoutRail: "PIX",
+    demoQr: "TULAY-SANDBOX-BR-PIX-DEMO-PAYLOAD-000000",
   },
 };
 

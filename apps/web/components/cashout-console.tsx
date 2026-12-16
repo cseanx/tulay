@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
-  BadgeCheck,
   Banknote,
   CheckCircle2,
   CircleDollarSign,
@@ -23,7 +22,6 @@ import {
 import { Badge, Button, Card, Divider, Field, Input, Spinner, Stat } from "@/components/ui";
 import { FlowSteps } from "@/components/flow-steps";
 import { QrScanner } from "@/components/qr-scanner";
-import { DEMO_QR } from "@/lib/demo";
 import {
   CORRIDOR_CODES,
   CORRIDORS,
@@ -47,11 +45,20 @@ import { cn } from "@/lib/utils";
 
 const isDemo = process.env.NEXT_PUBLIC_TULAY_DEMO !== "0";
 
+function apiErrorMessage(
+  payload: { error?: string; hint?: string },
+  fallback: string,
+): string {
+  return [payload.error, payload.hint].filter(Boolean).join(" — ") || fallback;
+}
+
 export function CashoutConsole() {
   const [corridor, setCorridor] = useState<CorridorCode>(DEFAULT_CORRIDOR);
   const config = corridorConfig(corridor);
 
-  const [qrString, setQrString] = useState(DEMO_QR);
+  const [qrString, setQrString] = useState(
+    () => corridorConfig(DEFAULT_CORRIDOR).demoQr,
+  );
   const [amountLocal, setAmountLocal] = useState(
     isDemo
       ? corridorConfig(DEFAULT_CORRIDOR).demoAmount
@@ -59,8 +66,10 @@ export function CashoutConsole() {
   );
   const [showScanner, setShowScanner] = useState(false);
   const [quote, setQuote] = useState<QuoteView | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [payout, setPayout] = useState<PayoutView | null>(null);
   const [receipt, setReceipt] = useState<UnifiedReceipt | null>(null);
+  const [receiptWarning, setReceiptWarning] = useState<string | null>(null);
   const [tranche, setTranche] = useState<ReleasedTranche | null>(null);
   const [linkedEscrowId, setLinkedEscrowId] = useState<string | null>(null);
   const [linkedMilestone, setLinkedMilestone] = useState<number | null>(null);
@@ -68,6 +77,29 @@ export function CashoutConsole() {
   const [payoutLoading, setPayoutLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const quoteExpiresMs = quote ? new Date(quote.expiresAt).getTime() : 0;
+  const quoteExpired = Boolean(
+    quote && Number.isFinite(quoteExpiresMs) && quoteExpiresMs <= nowMs,
+  );
+  const quoteSecondsLeft =
+    quote && Number.isFinite(quoteExpiresMs)
+      ? Math.max(0, Math.ceil((quoteExpiresMs - nowMs) / 1000))
+      : 0;
+
+  useEffect(() => {
+    if (!quote) return;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [quote]);
+
+  function clearQuoteDraft() {
+    setQuote(null);
+    setPayout(null);
+    setReceipt(null);
+    setReceiptWarning(null);
+    setError(null);
+  }
 
   // A release link carries escrowId + milestone into the cash-out console.
   useEffect(() => {
@@ -140,14 +172,25 @@ export function CashoutConsole() {
   }, [corridor, tranche]);
 
   function selectCorridor(next: CorridorCode) {
+    const previousConfig = corridorConfig(corridor);
     const nextConfig = corridorConfig(next);
     setCorridor(next);
     if (!tranche) {
       setAmountLocal(isDemo ? nextConfig.demoAmount : nextConfig.liveAmount);
     }
+    setQrString((current) => {
+      const isSample =
+        !current ||
+        current === previousConfig.demoQr ||
+        (isDemo && current.startsWith("TULAY-SANDBOX-"));
+      if (!isSample) return current;
+      if (isDemo) return nextConfig.demoQr;
+      return next === "PH" ? nextConfig.demoQr : "";
+    });
     setQuote(null);
     setPayout(null);
     setReceipt(null);
+    setReceiptWarning(null);
     setError(null);
     setNotice(
       `${nextConfig.flag} ${nextConfig.rail} selected. ${
@@ -161,8 +204,10 @@ export function CashoutConsole() {
   async function getQuote() {
     setError(null);
     setNotice(null);
+    setQuote(null);
     setPayout(null);
     setReceipt(null);
+    setReceiptWarning(null);
     setQuoteLoading(true);
 
     try {
@@ -179,14 +224,15 @@ export function CashoutConsole() {
       };
 
       if (!response.ok || !payload.quote) {
-        throw new Error(payload.error ?? payload.hint ?? "Quote failed.");
+        throw new Error(apiErrorMessage(payload, "Quote failed."));
       }
 
       setQuote(payload.quote);
+      setNowMs(Date.now());
       setNotice(
         payload.quote.simulated
           ? `SIMULATED SANDBOX ${config.rail} quote. No ${config.currency} or USDC moved.`
-          : `${config.rail} quote locked by Gaian. Place the order within 120 seconds.`,
+          : `${config.rail} quote preview locked by Gaian. Cash out re-quotes and places the order.`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Quote failed.");
@@ -196,8 +242,14 @@ export function CashoutConsole() {
   }
 
   async function cashOut() {
+    if (!quote || quoteExpired) {
+      setError("Get a fresh quote before cashing out.");
+      return;
+    }
+
     setError(null);
     setNotice(null);
+    setReceiptWarning(null);
     setPayoutLoading(true);
 
     try {
@@ -220,20 +272,24 @@ export function CashoutConsole() {
         transactionHash?: string;
         simulated?: boolean;
         fallbackReason?: string;
+        receiptWarning?: string;
         error?: string;
         hint?: string;
       };
 
       if (!response.ok || !payload.payout) {
-        throw new Error(payload.error ?? payload.hint ?? "Cash-out failed.");
+        throw new Error(apiErrorMessage(payload, "Cash-out failed."));
       }
 
       setPayout(payload.payout);
       setReceipt(payload.receipt ?? null);
+      setReceiptWarning(payload.receiptWarning ?? null);
+      setQuote(null);
       setTranche((current) =>
         current
           ? {
               ...current,
+              cashoutPending: null,
               cashout: {
                 orderId: payload.payout!.orderId,
                 txHash: payload.transactionHash ?? null,
@@ -250,7 +306,9 @@ export function CashoutConsole() {
         payload.fallbackReason ??
           (payload.simulated
             ? `SIMULATED SANDBOX payout. No ${config.currency} moved.`
-            : `${config.currency} settled to the scanned wallet.`),
+            : payload.receiptWarning
+              ? `${config.currency} settled, but the unified proof needs attention: ${payload.receiptWarning}`
+              : `${config.currency} settled to the scanned wallet.`),
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Cash-out failed.");
@@ -278,12 +336,12 @@ export function CashoutConsole() {
         </div>
         <div className="rounded-2xl border border-border bg-card/70 p-4 text-xs text-muted-foreground">
           <p className="font-semibold text-foreground">
-            {isDemo ? "SIMULATED SANDBOX" : "Live sandbox"}
+            {isDemo ? "SIMULATED SANDBOX" : "Live testnet"}
           </p>
           <p className="mt-1">
             {isDemo
               ? "Demo quotes use realistic corridor rates and are always labelled."
-              : `Use a real ${config.rail} payload from your Gaian tenant.`}
+              : `Use a real ${config.rail} payload. Live actions spend testnet USDC from the platform treasury and need the stage access code.`}
           </p>
         </div>
       </div>
@@ -331,17 +389,27 @@ export function CashoutConsole() {
           {
             label: "QR",
             detail: `${config.rail} payload`,
-            status: qrString ? "done" : "current",
+            status: qrString.trim().length >= 8 ? "done" : "current",
           },
           {
             label: "Quote",
             detail: `${config.currency} rate and fees`,
-            status: quote ? "done" : qrString ? "current" : "todo",
+            status:
+              quote && !quoteExpired
+                ? "done"
+                : qrString.trim().length >= 8
+                  ? "current"
+                  : "todo",
           },
           {
             label: "Order",
             detail: "Gaian on-chain",
-            status: payout ? "done" : quote ? "current" : "todo",
+            status:
+              payout
+                ? "done"
+                : quote && !quoteExpired
+                  ? "current"
+                  : "todo",
           },
           {
             label: "Settled",
@@ -400,6 +468,12 @@ export function CashoutConsole() {
                   {formatDate(tranche.cashout.settledAt, config.timeZone)}.
                   Release another milestone to cash out again.
                 </p>
+              ) : tranche.cashoutPending ? (
+                <p className="mt-4 rounded-xl border border-warning/20 bg-warning/5 p-3 text-xs leading-5 text-warning">
+                  A cash-out for this tranche is already in progress or was
+                  interrupted. Wait for it to finish before retrying; the route
+                  will reject a second concurrent settlement.
+                </p>
               ) : (
                 <p className="mt-4 rounded-xl border border-success/20 bg-success/5 p-3 text-xs leading-5 text-success">
                   The amount below is pre-filled from this tranche. The route
@@ -423,21 +497,28 @@ export function CashoutConsole() {
             </div>
 
             <div className="mt-5 flex flex-wrap gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  setQrString(DEMO_QR);
-                  setNotice(
-                    isDemo
-                      ? `Demo payload loaded for the ${config.rail} sandbox quote.`
-                      : "Loaded the sample QR payload.",
-                  );
-                }}
-              >
-                Use demo payload
-              </Button>
+              {isDemo || corridor === "PH" ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setQrString(config.demoQr);
+                    clearQuoteDraft();
+                    setNotice(
+                      isDemo
+                        ? `Demo payload loaded for the ${config.rail} sandbox quote.`
+                        : "Loaded the sample QR Ph payload.",
+                    );
+                  }}
+                >
+                  {isDemo ? "Use demo payload" : "Use sample QR Ph payload"}
+                </Button>
+              ) : (
+                <span className="inline-flex items-center rounded-full border border-border bg-background/60 px-3 py-1.5 text-[11px] text-muted-foreground">
+                  Paste a real {config.rail} payload from the Gaian tenant.
+                </span>
+              )}
               <Button
                 type="button"
                 size="sm"
@@ -455,6 +536,7 @@ export function CashoutConsole() {
                   railLabel={config.rail}
                   onScan={(value) => {
                     setQrString(value);
+                    clearQuoteDraft();
                     setShowScanner(false);
                     setNotice("QR captured from the camera.");
                   }}
@@ -466,7 +548,10 @@ export function CashoutConsole() {
             <Field label="QR payload" hint={config.qrHint} className="mt-5">
               <textarea
                 value={qrString}
-                onChange={(event) => setQrString(event.target.value)}
+                onChange={(event) => {
+                  setQrString(event.target.value);
+                  clearQuoteDraft();
+                }}
                 rows={4}
                 spellCheck={false}
                 className="w-full rounded-xl border border-border bg-white/70 px-3 py-3 font-mono text-[11px] leading-5 text-foreground outline-none focus:border-primary/40 focus:ring-4 focus:ring-primary/10"
@@ -484,9 +569,10 @@ export function CashoutConsole() {
                     min={1}
                     step="0.01"
                     value={amountLocal}
-                    onChange={(event) =>
-                      setAmountLocal(Number(event.target.value))
-                    }
+                    onChange={(event) => {
+                      setAmountLocal(Number(event.target.value));
+                      clearQuoteDraft();
+                    }}
                     className="pr-14 font-mono"
                   />
                   <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold uppercase text-muted-foreground">
@@ -513,15 +599,27 @@ export function CashoutConsole() {
               disabled={
                 payoutLoading ||
                 quoteLoading ||
+                !quote ||
+                quoteExpired ||
                 amountLocal <= 0 ||
-                Boolean(tranche?.cashout)
+                Boolean(tranche?.cashout) ||
+                Boolean(tranche?.cashoutPending) ||
+                Boolean(payout?.completed)
               }
             >
               {payoutLoading ? <Spinner /> : <Banknote className="h-4 w-4" />}
               {payoutLoading
                 ? `Settling ${config.currency}…`
-                : `Cash out to ${config.rail}`}
-              {!payoutLoading ? <ArrowRight className="h-4 w-4" /> : null}
+                : payout?.completed
+                  ? "Settled"
+                  : !quote
+                    ? "Get a quote first"
+                    : quoteExpired
+                      ? "Refresh the quote"
+                      : `Cash out to ${config.rail}`}
+              {!payoutLoading && !payout?.completed ? (
+                <ArrowRight className="h-4 w-4" />
+              ) : null}
             </Button>
 
             {error ? (
@@ -551,10 +649,14 @@ export function CashoutConsole() {
                     )}
                   </h2>
                 </div>
-                <Badge tone="info">
-                  <Clock className="h-3.5 w-3.5" />
-                  120s
-                </Badge>
+                {quoteExpired ? (
+                  <Badge tone="warning">Expired</Badge>
+                ) : (
+                  <Badge tone="info">
+                    <Clock className="h-3.5 w-3.5" />
+                    {quoteSecondsLeft}s
+                  </Badge>
+                )}
               </div>
 
               <div className="mt-5 grid grid-cols-2 gap-4 rounded-2xl border border-border bg-background/60 p-4 sm:grid-cols-3">
@@ -577,8 +679,9 @@ export function CashoutConsole() {
               <p className="mt-3 text-xs leading-5 text-muted-foreground">
                 Beneficiary: {quote.qrInfo.beneficiaryName}. Expires{" "}
                 {formatDate(quote.expiresAt, corridorConfig(quote.corridor).timeZone)}.
-                A Gaian quote is single-use; if it expires, request a fresh one
-                before placing the order.
+                {quoteExpired
+                  ? " This preview has expired; request a fresh quote before cashing out."
+                  : " Cash-out re-quotes with Gaian and places the on-chain order; the quote is single-use."}
               </p>
               <Badge
                 tone={quote.simulated ? "warning" : "success"}
@@ -620,7 +723,7 @@ export function CashoutConsole() {
                     {payout.statusLabel}
                   </Badge>
                   <Badge tone={payout.simulated ? "warning" : "success"}>
-                    {payout.simulated ? "SIMULATED SANDBOX" : "Live sandbox"}
+                    {payout.simulated ? "SIMULATED SANDBOX" : "Live testnet settlement"}
                   </Badge>
                   <Badge tone="info">
                     {corridorConfig(payout.corridor).flag}{" "}
@@ -774,6 +877,15 @@ export function CashoutConsole() {
                 ) : null}
               </div>
 
+              {receiptWarning ? (
+                <p
+                  role="alert"
+                  className="mt-3 rounded-xl border border-warning/20 bg-warning/5 p-3 text-xs leading-5 text-warning"
+                >
+                  {receiptWarning}
+                </p>
+              ) : null}
+
               <Badge
                 tone={receipt.simulated ? "warning" : "success"}
                 className="mt-4"
@@ -811,24 +923,38 @@ export function CashoutConsole() {
           <Divider />
 
           <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-muted-foreground">
-            <span className="inline-flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-success" />
-              QR parsed
-            </span>
-            <span className="inline-flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-success" />
-              Quote locked
-            </span>
-            <span className="inline-flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-success" />
-              Order placed
-            </span>
-            {tranche ? (
-              <span className="inline-flex items-center gap-2">
-                <BadgeCheck className="h-4 w-4 text-success" />
-                Tranche linked
+            {[
+              {
+                label: "QR payload ready",
+                done: qrString.trim().length >= 8,
+              },
+              {
+                label: "Quote preview locked",
+                done: Boolean(quote) && !quoteExpired,
+              },
+              { label: "Order placed", done: Boolean(payout) },
+              ...(linkedEscrowId
+                ? [{ label: "Tranche linked", done: Boolean(tranche) }]
+                : []),
+            ].map((item) => (
+              <span
+                key={item.label}
+                className={cn(
+                  "inline-flex items-center gap-2",
+                  !item.done && "text-muted-foreground/60",
+                )}
+              >
+                {item.done ? (
+                  <CheckCircle2 className="h-4 w-4 text-success" />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="h-4 w-4 rounded-full border border-border"
+                  />
+                )}
+                {item.label}
               </span>
-            ) : null}
+            ))}
           </div>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import {
+  CORRIDORS,
   DEFAULT_CORRIDOR,
   corridorConfig,
   type CorridorCode,
@@ -26,8 +27,7 @@ export const DEMO_TX_HASH =
 export const DEMO_RATE = 57.5;
 
 /** A Philippine e-wallet QR-shaped payload for the demo scanner. */
-export const DEMO_QR =
-  "351CENTURY6006MAKATI62560014com.paymaya.qr0522WDCgPhz9nBDmiwXCC47XLe0708222859336304E411";
+export const DEMO_QR = CORRIDORS.PH.demoQr;
 
 export const DEMO_MILESTONES = [
   { description: "Family support — first tranche", amountUsdc: 150 },
