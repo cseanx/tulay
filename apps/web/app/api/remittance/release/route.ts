@@ -20,7 +20,6 @@ import {
   listReleasedTranches,
   recordReleasedTranche,
 } from "@/lib/settlement-store";
-import { stageAccessBlockResponse } from "@/lib/stage-access";
 import { stellarExpertTxUrl } from "@/lib/stellar";
 
 export const maxDuration = 60;
@@ -41,9 +40,6 @@ async function resolveMilestoneAmount(
 }
 
 export async function GET(request: NextRequest) {
-  const blocked = stageAccessBlockResponse(request);
-  if (blocked) return blocked;
-
   const escrowId = request.nextUrl.searchParams.get("escrowId");
 
   if (!escrowId || escrowId.length > 200) {
@@ -65,9 +61,6 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const blocked = stageAccessBlockResponse(request);
-  if (blocked) return blocked;
-
   const body = await request.json().catch(() => null);
   const parsed = releaseSchema.safeParse(body);
 

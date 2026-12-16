@@ -279,7 +279,7 @@ export function SenderConsole() {
 
       if (payload.requiresSignature) {
         setReleaseNotice(
-          "Trustless Work built the release XDR for the platform G... signer. Submit it through the send-transaction endpoint; the stage access gate is the approval step.",
+          "Trustless Work built the release XDR for the platform G... signer, but STELLAR_PLATFORM_SECRET is not configured on the host.",
         );
         return;
       }
@@ -354,7 +354,7 @@ export function SenderConsole() {
           <p className="font-semibold text-foreground">Live testnet</p>
           <p className="mt-1">
             Passkey smart account + platform relayer. Small testnet USDC
-            amounts; actions need the stage access code.
+            amounts from the platform treasury.
           </p>
         </div>
       </div>
@@ -488,8 +488,7 @@ export function SenderConsole() {
             <p className="mt-3 max-w-[64ch] rounded-xl bg-info/10 p-3 text-xs leading-5 text-info">
               Live testnet presets total 15 USDC so the platform treasury can
               fund the escrow and cover the Gaian cash-out. The platform G...
-              relayer signs the escrow and receipt; this browser is authorized
-              by the stage access code.
+              relayer signs the escrow and receipt.
             </p>
 
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -701,8 +700,7 @@ export function SenderConsole() {
                     {shortAddress(escrow.approver)}
                   </span>{" "}
                   · G... platform relayer. Trustless Work V2 does not accept a
-                  C... approver; live requests are protected by the stage access
-                  code.
+                  C... approver.
                 </p>
 
                 {escrow.bridgeReceipt ? (
@@ -846,7 +844,7 @@ export function SenderConsole() {
                 <p className="mx-auto mt-1 max-w-[52ch] text-xs leading-5 text-muted-foreground">
                   Connect the wallet, define the tranches, then lock the total.
                   The platform G... relayer submits the Trustless Work escrow and
-                  TulayBridge receipt behind the stage access gate.
+                  TulayBridge receipt.
                 </p>
               </div>
             )}

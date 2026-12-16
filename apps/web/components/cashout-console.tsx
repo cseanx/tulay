@@ -122,10 +122,8 @@ export function CashoutConsole() {
         };
         if (cancelled) return;
 
-        if (response.status === 401) {
-          setNotice(
-            "Unlock the app from the header to load this released tranche.",
-          );
+        if (!response.ok) {
+          setError("Could not load the released tranche for this escrow.");
           return;
         }
 
@@ -324,7 +322,7 @@ export function CashoutConsole() {
           <p className="font-semibold text-foreground">Live testnet</p>
           <p className="mt-1">
             Use a real {config.rail} payload. Actions spend testnet USDC from the
-            platform treasury and need the stage access code.
+            platform treasury.
           </p>
         </div>
       </div>

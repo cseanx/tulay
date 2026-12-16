@@ -25,7 +25,7 @@ const INTEGRATIONS = [
     name: "Trustless Work",
     state: integrationState.trustlessWork,
     detail: "V2 beta escrow · beta.api.trustlesswork.com",
-    note: "V2 key validated. Live escrow funded, milestone 1 released, recipient paid 9.97 USDC; 5 USDC remains. V2 only accepts G... roles, so the platform G... relayer submits releases; live API routes are protected by the stage access code.",
+    note: "V2 key validated. Live escrow funded, milestone 1 released, recipient paid 9.97 USDC; 5 USDC remains. V2 only accepts G... roles, so the platform G... relayer submits releases.",
   },
   {
     key: "gaian",
@@ -68,7 +68,7 @@ const GATES = [
   {
     title: "Live stage guardrails",
     detail:
-      "Live API calls require the stage access code. Released tranches are persisted to disk, cash-out is reserved before any order is placed, and a second settlement of the same tranche is rejected.",
+      "Released tranches are persisted to disk, cash-out is reserved before any order is placed, and a second settlement of the same tranche is rejected.",
     tone: "success" as const,
     label: "Done",
   },
@@ -124,10 +124,6 @@ export default function StatusPage() {
           <p className="mt-2">
             Stellar {env.stellar.network} ·{" "}
             {env.stellar.bridgeContractId ? "bridge configured" : "bridge ID pending"}
-          </p>
-          <p className="mt-1">
-            Stage access code:{" "}
-            {env.stage.accessCode ? "configured" : "missing"}
           </p>
         </div>
       </div>
@@ -253,9 +249,8 @@ export default function StatusPage() {
           </h2>
           <p className="mt-3 max-w-[62ch] text-sm leading-6 text-muted-foreground">
             If a live rail is unavailable, the app returns an explicit error and
-            never presents a placeholder payout. Live testnet mutations require
-            the stage access code and only spend testnet USDC from the platform
-            treasury.
+            never presents a placeholder payout. Live testnet mutations only
+            spend testnet USDC from the platform treasury.
           </p>
         </div>
       </section>

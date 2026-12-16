@@ -3,14 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { isGaianRouteReady, quoteCashout, toQuoteView } from "@/lib/gaian";
 import { AppError, toAppError } from "@/lib/errors";
 import { quoteSchema } from "@/lib/schemas";
-import { stageAccessBlockResponse } from "@/lib/stage-access";
 
 export const maxDuration = 30;
 
 export async function POST(request: NextRequest) {
-  const blocked = stageAccessBlockResponse(request);
-  if (blocked) return blocked;
-
   const body = await request.json().catch(() => null);
   const parsed = quoteSchema.safeParse(body);
 

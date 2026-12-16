@@ -211,7 +211,7 @@ export default function Home() {
           {[
             {
               title: "Connect with a passkey",
-              body: "The sender connects a C... smart account with Face ID or Touch ID. In this testnet build the platform G... relayer submits the release and signs the TulayBridge receipt; V2 does not accept a C... approver. Live actions need the stage access code.",
+              body: "The sender connects a C... smart account with Face ID or Touch ID. In this testnet build the platform G... relayer submits the release and signs the TulayBridge receipt; V2 does not accept a C... approver.",
             },
             {
               title: "Release by milestone",

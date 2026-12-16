@@ -80,13 +80,6 @@ if (fystackSignerReady) {
   );
 }
 
-// Stage access
-if (read("TULAY_STAGE_ACCESS_CODE").length >= 8) {
-  pass("Stage access code");
-} else {
-  fail("Stage access code", "Set TULAY_STAGE_ACCESS_CODE to at least 8 characters.");
-}
-
 // Smart account public config
 requireAll("Smart Account Kit public config", [
   "NEXT_PUBLIC_SMART_ACCOUNT_WASM_HASH",

@@ -76,7 +76,7 @@ It also rejected a dispute resolver that overlapped the approver, and a receiver
 | admin | distinct `G...` (`GBABI…MNTJG`) |
 | disputeResolver | distinct `G...` (`GAPFAY…MNT6C`) |
 
-The platform `G...` relayer signs and submits the release and the TulayBridge receipt in this testnet build. Live remittance API calls are protected by the stage access code (`TULAY_STAGE_ACCESS_CODE`). The live deploy check is:
+The platform `G...` relayer signs and submits the release and the TulayBridge receipt in this testnet build. The live deploy check is:
 
 ```bash
 npm run check:escrow
@@ -314,7 +314,7 @@ We chose **OpenZeppelin Smart Account Kit** for the sender wallet. The testnet d
 
 The public relayer proxy sponsors fees. The browser runs the WebAuthn ceremony; no relayer secret is exposed.
 
-To test the live smart account, run `npm run check:env`, start the app, unlock the header with the stage access code, and use **Create smart account** on `/send`. The app has no demo mode or simulated fallback.
+To test the live smart account, run `npm run check:env`, start the app, and use **Create smart account** on `/send`. The app has no demo mode or simulated fallback.
 
 > **Bonus risk:** the PDF names a 3-tool ecosystem bonus that mentions Passkey Kit. We switched to Smart Account Kit because you asked. Confirm with the organizers that Smart Account Kit counts before claiming the bonus.
 
@@ -345,8 +345,7 @@ To test the live smart account, run `npm run check:env`, start the app, unlock t
    ```
 
    Or add `STELLAR_PLATFORM_SECRET=...` manually. Never commit `.env.local`.
-5. Set `TULAY_STAGE_ACCESS_CODE` to a non-empty secret.
-6. Run `npm run check:env`, then run the two flows again, unlock the app from the header with the stage access code, and verify every result is live.
-7. Make sure `.env.local` lives in `apps/web/` (the Next.js project and the check scripts do not read a repo-root `.env.local`).
+5. Run `npm run check:env`, then run the two flows again and verify every result is live.
+6. Make sure `.env.local` lives in `apps/web/` (the Next.js project and the check scripts do not read a repo-root `.env.local`).
 
 If a partner is slow, fix the credential or surface the error honestly on `/status`. The app is live-testnet only and has no simulated fallback.

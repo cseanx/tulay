@@ -23,7 +23,7 @@ A remittance is a programmable lifecycle, not one payment: milestone escrow → 
 ## Operating Context
 
 - Hackathon submission for Stellar Build Your Bridge 2026 (Payments & Remittances main track, plus the Fystack & Gaian partner track); Demo Day replay of a scripted 90-second flow: landing → send → release → cashout → unified receipt → status.
-- The app is live-testnet only: real testnet adapters, testnet USDC, and stage-access gated API actions. There is no demo mode or simulated fallback.
+- The app is live-testnet only: real testnet adapters and testnet USDC. There is no demo mode or simulated fallback.
 - Judged partly on honesty: missing credentials and failed actions return explicit errors; explorer links appear only for real transaction hashes.
 
 ## Capabilities and Constraints

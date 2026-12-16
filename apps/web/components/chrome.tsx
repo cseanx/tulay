@@ -2,7 +2,6 @@ import Link from "next/link";
 
 import { Wordmark } from "@/components/brand";
 import { MobileNav } from "@/components/mobile-nav";
-import { StageAccessGate } from "@/components/stage-access-gate";
 import { Badge } from "@/components/ui";
 
 const NAV_LINKS = [
@@ -42,7 +41,6 @@ export function SiteHeader() {
           <span className="hidden lg:inline-flex">
             <LiveBadge />
           </span>
-          <StageAccessGate />
           <Link
             href="/send"
             className="hidden h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 sm:inline-flex"

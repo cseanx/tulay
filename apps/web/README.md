@@ -10,4 +10,4 @@ npm run check:env
 npm run dev
 ```
 
-The app is **live Stellar testnet only**. There is no demo mode or simulated fallback: every remittance action requires the stage access code and uses the real testnet adapters configured in `.env.local`. Missing credentials are reported as errors instead of placeholder payouts.
+The app is **live Stellar testnet only**. There is no demo mode or simulated fallback: every remittance action uses the real testnet adapters configured in `.env.local`. Missing credentials are reported as errors instead of placeholder payouts.
