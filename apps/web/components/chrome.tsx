@@ -97,11 +97,7 @@ export function SiteFooter() {
             <br />
             Payments &amp; Remittances
           </p>
-          <p className="text-muted-foreground">
-            RA!N Studio / Systems
-            <br />
-            Angelo Rain Regencia &amp; Armie
-          </p>
+          <p className="text-muted-foreground">RA!N SYSTEMS</p>
         </div>
       </div>
     </footer>

@@ -37,7 +37,7 @@ A remittance is a programmable lifecycle, not one payment: milestone escrow → 
 ## Brand Commitments
 
 - The name Tuláy and the bridge idea are binding (user-confirmed). Visual execution of the bridge is free.
-- Factual attribution stays true in content: built by RA!N Studio / Systems for Stellar Build Your Bridge 2026. "by TOOL.AI" appears under the wordmark today but is not a binding commitment.
+- Factual attribution stays true in content: built by RA!N SYSTEMS for Stellar Build Your Bridge 2026. "by TOOL.AI" appears under the wordmark today but is not a binding commitment.
 - The current cream/teal/coral palette is NOT binding; the redesign replaces the visual world.
 
 ## Evidence on Hand

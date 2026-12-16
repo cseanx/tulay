@@ -438,7 +438,7 @@ export default function Home() {
               <StatusDot tone="success" /> Live on Stellar testnet
             </span>
             <span>Built for Stellar Build Your Bridge 2026</span>
-            <span>RA!N Studio / Systems</span>
+            <span>RA!N SYSTEMS</span>
           </div>
         </Card>
       </section>
