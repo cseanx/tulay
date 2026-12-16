@@ -52,7 +52,7 @@ const ARCHITECTURE = [
   {
     step: "01",
     title: "Smart account",
-    detail: "The sender’s C... account is controlled by Face ID / Touch ID. No seed phrase to phish.",
+    detail: "The sender connects an OpenZeppelin C... smart account with Face ID / Touch ID. No seed phrase to phish.",
     icon: Fingerprint,
   },
   {
@@ -112,7 +112,7 @@ export default function Home() {
             <p className="mt-8 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
               Tuláy is a borderless programmable cross-border QR settlement
               protocol on Stellar &amp; Soroban. Lock USDC in a milestone escrow
-              with Face ID, release it tranche by tranche, and let the recipient
+              with a passkey smart account, release it tranche by tranche, and let the recipient
               scan a national QR — starting with the Philippines’ QR Ph.
             </p>
 
@@ -235,8 +235,8 @@ export default function Home() {
           {[
             {
               number: "01",
-              title: "Authorize with Face ID",
-              body: "The sender authorizes with Face ID. The smart account signs the receipt; Trustless Work’s G... release signer executes the escrow. V2 does not accept a C... approver.",
+              title: "Connect with a passkey",
+              body: "The sender connects a C... smart account with Face ID or Touch ID. In this testnet build the platform G... relayer submits the release and signs the TulayBridge receipt; V2 does not accept a C... approver. Live actions need the stage access code.",
               icon: Fingerprint,
               tone: "text-primary",
             },
@@ -364,8 +364,7 @@ export default function Home() {
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
               {[
-                "Face ID",
-                "Smart account",
+                "Passkey smart account",
                 "TulayBridge receipt",
                 "Trustless Work escrow",
                 "Fystack treasury",
@@ -436,7 +435,7 @@ export default function Home() {
           <Divider />
           <div className="flex flex-wrap items-center justify-between gap-4 px-8 py-5 text-xs text-muted-foreground sm:px-10">
             <span className="inline-flex items-center gap-2">
-              <StatusDot tone="success" /> Contract tests passing
+              <StatusDot tone="success" /> Live on Stellar testnet
             </span>
             <span>Built for Stellar Build Your Bridge 2026</span>
             <span>RA!N Studio / Systems</span>

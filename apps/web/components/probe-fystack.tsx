@@ -62,15 +62,15 @@ export function ProbeFystack() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            Day 1 gate
+            Fystack MPC probe
           </p>
           <h2 className="mt-2 font-serif text-2xl">
-            Does Fystack hold Stellar?
+            Check the Stellar treasury wallet
           </h2>
           <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-            The installed SDK exposes EVM, Bitcoin, Solana and Tron address
-            types. Run the probe against the sandbox workspace before treating a
-            Fystack MPC wallet as a Stellar settlement account.
+            The sandbox MPC wallet holds Stellar XLM and USDC and received a
+            live escrow release. Run the probe to verify the configured wallet
+            and its Stellar assets.
           </p>
         </div>
         <Button onClick={runProbe} disabled={loading} variant="secondary">
@@ -80,14 +80,17 @@ export function ProbeFystack() {
       </div>
 
       {error ? (
-        <p className="mt-4 flex items-start gap-2 rounded-xl border border-danger/20 bg-danger/5 p-3 text-xs leading-5 text-danger">
+        <p
+          role="alert"
+          className="mt-4 flex items-start gap-2 rounded-xl border border-danger/20 bg-danger/5 p-3 text-xs leading-5 text-danger"
+        >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           {error}
         </p>
       ) : null}
 
       {result ? (
-        <div className="mt-5 space-y-4">
+        <div className="mt-5 space-y-4" aria-live="polite">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={result.supported ? "success" : "warning"}>
               {result.supported ? (
@@ -95,7 +98,7 @@ export function ProbeFystack() {
               ) : (
                 <AlertCircle className="h-3.5 w-3.5" />
               )}
-              {result.supported ? "Stellar-like asset found" : "No Stellar asset found"}
+              {result.supported ? "Stellar asset found" : "No Stellar asset found"}
             </Badge>
             {result.simulated ? <Badge tone="warning">Simulated probe</Badge> : null}
             <span className="font-mono text-[10px] text-muted-foreground">
@@ -140,8 +143,16 @@ export function ProbeFystack() {
       ) : (
         <div className="mt-5 grid gap-4 sm:grid-cols-3">
           <Stat label="SDK" value="@fystack/sdk 0.2.0" />
-          <Stat label="Address types" value="EVM · BTC · SOL · TRON" />
-          <Stat label="Stellar" value="Unconfirmed" detail="Probe required" />
+          <Stat
+            label="Live proof"
+            value="Stellar testnet"
+            detail="MPC wallet received 9.97 USDC"
+          />
+          <Stat
+            label="Probe"
+            value="On demand"
+            detail="Uses FYSTACK_WALLET_ID when set"
+          />
         </div>
       )}
     </Card>

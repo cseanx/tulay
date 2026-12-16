@@ -76,7 +76,7 @@ It also rejected a dispute resolver that overlapped the approver, and a receiver
 | admin | distinct `G...` (`GBABI…MNTJG`) |
 | disputeResolver | distinct `G...` (`GAPFAY…MNT6C`) |
 
-The passkey gates the platform release; the smart account still signs the TulayBridge receipt. The live deploy check is:
+The platform `G...` relayer signs and submits the release and the TulayBridge receipt in this testnet build. Live remittance API calls are protected by the stage access code (`TULAY_STAGE_ACCESS_CODE`). The live deploy check is:
 
 ```bash
 npm run check:escrow
@@ -345,7 +345,8 @@ To test a live smart account, set both demo flags to `0` **and** add at least on
    ```
 
    Or add `STELLAR_PLATFORM_SECRET=...` manually. Never commit `.env.local`.
-5. Set `TULAY_DEMO=0` and `NEXT_PUBLIC_TULAY_DEMO=0`.
-6. Run the two flows again and verify every live result is marked as live, not simulated.
+5. Set `TULAY_DEMO=0` and `NEXT_PUBLIC_TULAY_DEMO=0`, and set `TULAY_STAGE_ACCESS_CODE` to a non-empty secret.
+6. Run the two flows again, unlock the live demo from the header with the stage access code, and verify every live result is marked as live, not simulated.
+7. Make sure `.env.local` lives in `apps/web/` (the Next.js project and the check scripts do not read a repo-root `.env.local`).
 
 If a partner is slow, keep `TULAY_DEMO=1` and use the labeled fixtures. A working, honest demo beats a broken “live” one.
