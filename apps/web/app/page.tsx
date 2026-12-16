@@ -451,10 +451,10 @@ function HeroVisual() {
     <div className="relative mx-auto w-full max-w-md lg:max-w-none">
       <div className="absolute -left-6 top-10 hidden w-44 rotate-[-7deg] rounded-2xl border border-border bg-card/90 p-4 shadow-lg backdrop-blur sm:block">
         <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-          Face ID verified
+          Passkey verified
         </p>
         <p className="mt-2 text-sm font-semibold text-foreground">
-          Release authorized
+          Smart account connected
         </p>
         <p className="mt-1 font-mono text-[10px] text-muted-foreground">
           C...9F2A · auth payload

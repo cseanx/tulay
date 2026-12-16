@@ -1,5 +1,7 @@
 import "server-only";
 
+import { existsSync } from "node:fs";
+
 import { Keypair, Networks } from "@stellar/stellar-sdk";
 
 import { corridorFromCountry } from "./format";
@@ -156,8 +158,8 @@ export const integrationState = {
     ? ("demo" as const)
     : fystackApiKey &&
         (fystackApiSecret ||
-          env.fystack.privateKeyPath ||
-          env.fystack.privateKeyPem)
+          env.fystack.privateKeyPem ||
+          (env.fystack.privateKeyPath && existsSync(env.fystack.privateKeyPath)))
       ? ("live" as const)
       : ("unconfigured" as const),
   smartAccount: isDemoMode

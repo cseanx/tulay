@@ -473,7 +473,10 @@ Tests cover fresh, stale, future, duplicate, below-minimum, zero, unauthorized a
 │           ├── fystack.ts       # MPC + treasury + settlement record
 │           ├── stellar.ts       # lock_and_record / get_receipt
 │           ├── receipts.ts      # unified proof
-│           ├── settlement-store.ts
+│           ├── settlement-store.ts  # durable tranche/receipt store + reservations
+│           ├── operation-lock.ts    # in-process guard for release calls
+│           ├── stage-access.ts      # live stage unlock cookie
+│           ├── balances.ts          # live treasury/recipient preflight
 │           ├── format.ts        # corridor config + currency helpers
 │           ├── passkey-client.ts
 │           └── demo.ts          # deterministic sandbox fixtures

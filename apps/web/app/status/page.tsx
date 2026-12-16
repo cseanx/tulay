@@ -6,10 +6,12 @@ import { ProbeFystack } from "@/components/probe-fystack";
 import { Badge, Card, Stat, StatusDot } from "@/components/ui";
 import { env, integrationState } from "@/lib/env";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Integration status",
   description:
-    "Which Tuláy integrations are live, which are simulated, and the Day 1 gates that must be confirmed before Demo Day.",
+    "Which Tuláy integrations are live, which are simulated, and the readiness notes for the live testnet demo.",
 };
 
 const stateTone = {
