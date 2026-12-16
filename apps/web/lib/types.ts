@@ -122,6 +122,8 @@ export type ReleasedTranche = {
   fystackSettlementId: string | null;
   custodyStatus: string;
   treasuryUsdc: number | null;
+  /** Set while a cash-out is in flight so a retry cannot spend the tranche twice. */
+  cashoutPending?: { startedAt: string } | null;
   cashout: {
     orderId: string;
     txHash: string | null;

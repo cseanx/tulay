@@ -22,6 +22,10 @@ apps/web/.env.*.local
 !.env.example
 !apps/web/.env.example
 
+# Local demo state
+.data
+apps/web/.data
+
 # Tooling / local artifacts
 .openchamber
 .opencode/commands/impeccable.md

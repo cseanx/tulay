@@ -12,9 +12,11 @@ import {
   recordFystackSettlement,
   type FystackSettlementRecord,
 } from "@/lib/fystack";
+import { acquireOperationLock, releaseOperationLock } from "@/lib/operation-lock";
 import { releaseSchema } from "@/lib/schemas";
 import {
   fystackSettlementIdFor,
+  getReleasedTranche,
   listReleasedTranches,
   recordReleasedTranche,
 } from "@/lib/settlement-store";
@@ -91,6 +93,40 @@ export async function POST(request: NextRequest) {
   const milestoneIndex = parsed.data.milestoneIndex;
   const amountUsdc = parsed.data.amountUsdc ?? 0;
 
+  // Idempotent retry: never submit a second Trustless Work release for a
+  // milestone that is already recorded in the durable tranche store.
+  const existing = getReleasedTranche(escrowId, milestoneIndex);
+  if (existing) {
+    return NextResponse.json({
+      ok: true,
+      simulated: existing.simulated,
+      released: true,
+      alreadyReleased: true,
+      txHash: existing.txHash ?? undefined,
+      explorerUrl: existing.explorerUrl,
+      escrowId,
+      milestoneIndex,
+      amountUsdc: existing.amountUsdc,
+      fystackSettlementId: existing.fystackSettlementId,
+      custodyStatus: existing.custodyStatus,
+      treasuryUsdc: existing.treasuryUsdc,
+      tranche: existing,
+    });
+  }
+
+  const lockKey = `release:${escrowId}:${milestoneIndex}`;
+  if (!acquireOperationLock(lockKey)) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "A release for this milestone is already in progress.",
+        code: "RELEASE_IN_PROGRESS",
+        hint: "Wait for the current release request to finish, then refresh the tranche list.",
+      },
+      { status: 409 },
+    );
+  }
+
   try {
     if (env.demoMode || !isTrustlessWorkConfigured()) {
       const release = demoRelease({ escrowId, milestoneIndex, amountUsdc });
@@ -122,9 +158,9 @@ export async function POST(request: NextRequest) {
 
     const release = await releaseMilestone({
       contractId: parsed.data.contractId,
-      // Trustless Work V2 only accepts G... release signers.
-      // The sender's Face ID gates the platform signer; the C... smart account
-      // cannot fill this role in V2 beta.
+      // Trustless Work V2 only accepts G... release signers. The platform G...
+      // relayer submits the release; the live route is protected by the stage
+      // access gate.
       releaseSigner: env.stellar.platformAddress,
       milestoneIndexes: [milestoneIndex],
     });
@@ -213,5 +249,7 @@ export async function POST(request: NextRequest) {
       },
       { status: appError.status },
     );
+  } finally {
+    releaseOperationLock(lockKey);
   }
 }
