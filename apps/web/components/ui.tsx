@@ -1,3 +1,4 @@
+import { forwardRef } from "react";
 import type {
   ButtonHTMLAttributes,
   HTMLAttributes,
@@ -26,17 +27,16 @@ const buttonSizes: Record<ButtonSize, string> = {
   lg: "h-13 px-7 text-base",
 };
 
-export function Button({
-  className,
-  variant = "primary",
-  size = "md",
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-}) {
+export const Button = forwardRef<
+  HTMLButtonElement,
+  ButtonHTMLAttributes<HTMLButtonElement> & {
+    variant?: ButtonVariant;
+    size?: ButtonSize;
+  }
+>(function Button({ className, variant = "primary", size = "md", ...props }, ref) {
   return (
     <button
+      ref={ref}
       className={cn(
         "inline-flex items-center justify-center gap-2 rounded-full font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         buttonVariants[variant],
@@ -46,7 +46,7 @@ export function Button({
       {...props}
     />
   );
-}
+});
 
 export function Card({
   className,

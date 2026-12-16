@@ -2,7 +2,6 @@ import "server-only";
 
 import {
   GaianClient,
-  GaianError,
   OrderCompleted,
   isTerminal,
   type Order,
@@ -46,13 +45,6 @@ export function isGaianRouteReady(): boolean {
   return true;
 }
 
-export function isGaianFallbackAllowed(error: unknown): boolean {
-  return (
-    error instanceof GaianError &&
-    (error.code === "NETWORK_ERROR" || error.code === "SERVER_ERROR")
-  );
-}
-
 let cachedClient: GaianClient | null = null;
 
 function client(): GaianClient {
@@ -60,7 +52,7 @@ function client(): GaianClient {
     throw new AppError("Gaian sandbox credentials are not configured.", {
       code: "GAIAN_NOT_CONFIGURED",
       status: 503,
-      hint: "Set GAIAN_API_KEY, GAIAN_API_SECRET and GAIAN_USER_ID, or keep TULAY_DEMO=1.",
+      hint: "Set GAIAN_API_KEY, GAIAN_API_SECRET and GAIAN_USER_ID on the host.",
     });
   }
 
@@ -412,7 +404,6 @@ export function toQuoteView(
       accountNumber: displayAccount(quote.qrInfo.accountNumber),
       country: quote.qrInfo.country || config.country,
     },
-    simulated: false,
   };
 }
 
@@ -448,7 +439,6 @@ export function toPayoutView(
     settlementAmount: order.settlementAmount,
     settlementCurrency: "USDC",
     merchantOrBankName: displayBeneficiary(quote.qrInfo),
-    simulated: false,
     steps: [
       { key: "parsed", label: "QR decoded", status: "done" },
       {

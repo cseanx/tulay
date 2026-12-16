@@ -13,18 +13,16 @@ export type CorridorConfig = {
   timeZone: string;
   flag: string;
   status: CorridorStatus;
-  /** Indicative local currency per USDC for clearly labelled sandbox fallbacks. */
+  /** Indicative local currency per USDC for UI estimates before a Gaian quote. */
   indicativeRate: number;
-  /** Default amount shown in the demo flow. */
-  demoAmount: number;
-  /** Conservative default amount for a funded live sandbox payer. */
+  /** Default amount for the funded live testnet payer. */
   liveAmount: number;
   provider: string;
   beneficiary: string;
   qrHint: string;
   payoutRail: string;
-  /** Sample payload for the clearly labelled sandbox flow. PH is a real QR-shaped sample; READY corridors are sandbox placeholders. */
-  demoQr: string;
+  /** Real QR-shaped sample for the live-proven QR Ph corridor. */
+  sampleQr?: string;
 };
 
 export const CORRIDOR_CODES = ["PH", "VN", "TH", "BR"] as const;
@@ -32,6 +30,9 @@ export const CORRIDOR_CODES = ["PH", "VN", "TH", "BR"] as const;
 export const FIAT_CURRENCIES = ["PHP", "VND", "THB", "BRL"] as const;
 
 export const DEFAULT_CORRIDOR: CorridorCode = "PH";
+
+export const DEFAULT_RECIPIENT_ADDRESS =
+  "GC5V4SCE6T77VRTTROYF7WRLPNSR35O5WRJ24TPIYWGZW4VOQTNUW26V";
 
 export const CORRIDORS: Record<CorridorCode, CorridorConfig> = {
   PH: {
@@ -44,13 +45,12 @@ export const CORRIDORS: Record<CorridorCode, CorridorConfig> = {
     flag: "\u{1F1F5}\u{1F1ED}",
     status: "LIVE",
     indicativeRate: 63.584,
-    demoAmount: 17_250,
     liveAmount: 1_000,
     provider: "Maya",
     beneficiary: "Maria Santos",
     qrHint: "Maya / GCash / QR Ph string",
     payoutRail: "QRPH",
-    demoQr:
+    sampleQr:
       "351CENTURY6006MAKATI62560014com.paymaya.qr0522WDCgPhz9nBDmiwXCC47XLe0708222859336304E411",
   },
   VN: {
@@ -63,13 +63,11 @@ export const CORRIDORS: Record<CorridorCode, CorridorConfig> = {
     flag: "\u{1F1FB}\u{1F1F3}",
     status: "READY",
     indicativeRate: 26_150,
-    demoAmount: 500_000,
     liveAmount: 250_000,
     provider: "VietQR",
     beneficiary: "Nguyen Minh Anh",
     qrHint: "VietQR / napas 247 payload",
     payoutRail: "VIETQR",
-    demoQr: "TULAY-SANDBOX-VN-VIETQR-DEMO-PAYLOAD-000000",
   },
   TH: {
     code: "TH",
@@ -81,13 +79,11 @@ export const CORRIDORS: Record<CorridorCode, CorridorConfig> = {
     flag: "\u{1F1F9}\u{1F1ED}",
     status: "READY",
     indicativeRate: 32.4,
-    demoAmount: 10_000,
     liveAmount: 500,
     provider: "PromptPay",
     beneficiary: "Siriporn Chai",
     qrHint: "PromptPay / Thai QR payload",
     payoutRail: "PROMPTPAY",
-    demoQr: "TULAY-SANDBOX-TH-PROMPTPAY-DEMO-PAYLOAD-000000",
   },
   BR: {
     code: "BR",
@@ -99,13 +95,11 @@ export const CORRIDORS: Record<CorridorCode, CorridorConfig> = {
     flag: "\u{1F1E7}\u{1F1F7}",
     status: "READY",
     indicativeRate: 5.42,
-    demoAmount: 500,
     liveAmount: 50,
     provider: "Pix",
     beneficiary: "Ana Souza",
     qrHint: "Pix copia e cola / BR Code payload",
     payoutRail: "PIX",
-    demoQr: "TULAY-SANDBOX-BR-PIX-DEMO-PAYLOAD-000000",
   },
 };
 

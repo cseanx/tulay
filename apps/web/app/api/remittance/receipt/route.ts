@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { env } from "@/lib/env";
 import { toAppError } from "@/lib/errors";
 import { corridorFromCountry } from "@/lib/format";
 import {
@@ -18,7 +17,6 @@ export async function GET(request: NextRequest) {
   if (blocked) return blocked;
 
   const escrowId = request.nextUrl.searchParams.get("escrowId");
-  const amountParam = request.nextUrl.searchParams.get("amountUsdc");
   const country = corridorFromCountry(
     request.nextUrl.searchParams.get("country"),
   );
@@ -51,23 +49,9 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const amountUsdc = amountParam ? Number(amountParam) : 300;
-
-  if (!Number.isFinite(amountUsdc) || amountUsdc <= 0) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: "amountUsdc must be a positive number when provided.",
-        code: "VALIDATION_ERROR",
-      },
-      { status: 400 },
-    );
-  }
-
   try {
     const receipt = await loadReceiptForEscrow({
       escrowId,
-      amountUsdc,
       corridor: country,
     });
 
@@ -105,7 +89,6 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      simulated: receipt.simulated || env.demoMode,
       receipt: enriched,
       fystackSettlementId: enriched.fystackSettlementId,
       custodyStatus: tranche?.custodyStatus ?? null,

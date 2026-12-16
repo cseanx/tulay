@@ -20,7 +20,6 @@ export type BridgeReceiptSummary = {
   explorerUrl: string | null;
   eventTopic: "tulay_lck";
   payoutRail: string;
-  simulated: boolean;
   recordedAt: string;
   ledger?: number;
   oraclePrice?: string;
@@ -39,7 +38,6 @@ export type EscrowView = {
   milestones: EscrowMilestone[];
   status: "deployed" | "funded" | "partially_released" | "released" | "awaiting_signature";
   createdAt: string;
-  simulated: boolean;
   corridor?: CorridorCode;
   unsignedXdr?: string;
   deployTxHash?: string;
@@ -64,7 +62,6 @@ export type QuoteView = {
     accountNumber: string;
     country: string;
   };
-  simulated: boolean;
 };
 
 export type PayoutView = {
@@ -80,7 +77,6 @@ export type PayoutView = {
   settlementAmount: string;
   settlementCurrency: "USDC";
   merchantOrBankName: string;
-  simulated: boolean;
   steps: Array<{
     key: "parsed" | "quoted" | "ordered" | "settled";
     label: string;
@@ -99,7 +95,6 @@ export type ReceiptView = {
   oracleTimestamp: string;
   recordedAt: string;
   payoutRail: string;
-  simulated: boolean;
   corridor?: CorridorCode;
   localAmount?: string;
   localCurrency?: FiatCurrency;
@@ -118,7 +113,6 @@ export type ReleasedTranche = {
   releasedAt: string;
   txHash: string | null;
   explorerUrl: string | null;
-  simulated: boolean;
   fystackSettlementId: string | null;
   custodyStatus: string;
   treasuryUsdc: number | null;
@@ -131,7 +125,6 @@ export type ReleasedTranche = {
     localCurrency: FiatCurrency;
     corridor: CorridorCode;
     settledAt: string;
-    simulated: boolean;
   } | null;
 };
 
@@ -142,7 +135,6 @@ export type UnifiedReceipt = {
   release: {
     txHash: string | null;
     explorerUrl: string | null;
-    simulated: boolean;
   } | null;
   fystackSettlementId: string | null;
   custodyStatus: string;
@@ -153,25 +145,24 @@ export type UnifiedReceipt = {
     localCurrency: FiatCurrency;
     fxRate: string;
     corridor: CorridorCode;
-    simulated: boolean;
   };
   stellarExpertUrl: string | null;
   oracleSource: "Reflector SEP-40";
   generatedAt: string;
-  simulated: boolean;
 };
+
+export type IntegrationState = "live" | "unconfigured";
 
 export type IntegrationHealth = {
   ok: boolean;
-  demoMode: boolean;
   network: string;
   contractId: string | null;
   integrations: {
-    trustlessWork: "live" | "demo" | "unconfigured";
-    gaian: "live" | "demo" | "unconfigured";
-    fystack: "live" | "demo" | "unconfigured";
-    smartAccount: "live" | "demo" | "unconfigured";
-    reflector: "live" | "demo" | "unconfigured";
+    trustlessWork: IntegrationState;
+    gaian: IntegrationState;
+    fystack: IntegrationState;
+    smartAccount: IntegrationState;
+    reflector: IntegrationState;
   };
 };
 

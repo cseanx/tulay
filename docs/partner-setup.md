@@ -13,7 +13,7 @@ cd apps/web
 cp .env.example .env.local
 ```
 
-Keep `TULAY_DEMO=1` while you collect credentials. The app stays deterministic and every simulated result is labeled.
+The app is live-testnet only. Missing credentials are reported as errors and on `/status`; use `npm run check:env` to validate the host setup.
 
 ---
 
@@ -187,7 +187,7 @@ The app implements exactly this in `apps/web/lib/gaian.ts`; the API route `POST 
 
 > **Prefund is optional.** It is useful only if you want to pay PHP from a tenant balance without an on-chain transfer. It is a per-tenant billing model that Gaian must enable; it is not a self-serve toggle. The app keeps `GAIAN_SETTLEMENT_MODE=prefund` as a fallback, but the default and the proven path is `onchain`.
 
-**Route proof:** `POST /api/remittance/settle-qr` ran the same flow with `TULAY_DEMO=0` for ₱100 → **1.8086311 USDC** (order `e0b352c8-beba-4989-acab-a3a7d42516d3`, payment [`ec5cca13…da1373`](https://stellar.expert/explorer/testnet/tx/ec5cca130498fcc7e0c89581c40c1385298e530d9278eaa38b768bd655da1373)). It returned `ok: true`, `simulated: false`, status `completed`.
+**Route proof:** `POST /api/remittance/settle-qr` ran the same flow for ₱100 → **1.8086311 USDC** (order `e0b352c8-beba-4989-acab-a3a7d42516d3`, payment [`ec5cca13…da1373`](https://stellar.expert/explorer/testnet/tx/ec5cca130498fcc7e0c89581c40c1385298e530d9278eaa38b768bd655da1373)). It returned `ok: true`, status `completed`.
 
 Gaian reuses a shared deposit address in sandbox; the `memo` identifies the order. Always use the `depositAddress` and `memo` returned for that order, never hardcoded values.
 
@@ -314,7 +314,7 @@ We chose **OpenZeppelin Smart Account Kit** for the sender wallet. The testnet d
 
 The public relayer proxy sponsors fees. The browser runs the WebAuthn ceremony; no relayer secret is exposed.
 
-To test a live smart account, set both demo flags to `0` **and** add at least one partner credential, then use **Create smart account** on `/send`. The escrow API stays in demo until a partner key is present; the wallet creation itself is real.
+To test the live smart account, run `npm run check:env`, start the app, unlock the header with the stage access code, and use **Create smart account** on `/send`. The app has no demo mode or simulated fallback.
 
 > **Bonus risk:** the PDF names a 3-tool ecosystem bonus that mentions Passkey Kit. We switched to Smart Account Kit because you asked. Confirm with the organizers that Smart Account Kit counts before claiming the bonus.
 
@@ -322,19 +322,19 @@ To test a live smart account, set both demo flags to `0` **and** add at least on
 
 ## 5. What each credential unlocks
 
-| Credential | Unlocks | Still simulated without it |
+| Credential | Unlocks | If missing |
 |---|---|---|
-| `TRUSTLESS_WORK_API_KEY` | Real V2 escrow deploy/fund | Escrow fixtures |
-| `GAIAN_API_KEY` + `GAIAN_API_SECRET` + `GAIAN_USER_ID` | Real QR parse, quote and PHP payout on the on-chain Stellar flow | QR quote and PHP payout |
-| Funded `STELLAR_PLATFORM_SECRET` with USDC + XLM | Signs and broadcasts the Gaian Stellar payment | Order placement (quotes may still work) |
-| `FYSTACK_API_KEY` + workspace + HMAC secret or Ed25519 private key | Real MPC wallet and probe | Treasury/settlement |
-| Smart Account Kit defaults | Real `C...` smart account creation | Demo wallet button |
+| `TRUSTLESS_WORK_API_KEY` + platform signer | V2 escrow deploy/fund/approve/release | Explicit error; shown `unconfigured` on `/status` |
+| `GAIAN_API_KEY` + `GAIAN_API_SECRET` + `GAIAN_USER_ID` | QR parse, quote and PHP payout on the on-chain Stellar flow | Explicit error; quote/payout unavailable |
+| Funded `STELLAR_PLATFORM_SECRET` with USDC + XLM | Signs and broadcasts the Gaian Stellar payment and receipts | Explicit error; order placement unavailable |
+| `FYSTACK_API_KEY` + wallet ID + HMAC secret or Ed25519 private key | MPC treasury check and probe | Custody check reports `FYSTACK_CHECK_FAILED`; shown `unconfigured` |
+| Smart Account Kit defaults | `C...` smart account creation in the browser | Create/reconnect unavailable |
 
 ---
 
-## 6. The shortest path to a live demo
+## 6. The shortest path to a live testnet app
 
-1. Trustless Work key → `npm run check:trustless`.
+1. `npm run check:env` → confirm every host environment variable is present.
 2. Gaian key pair → `npm run bootstrap:gaian` → add `GAIAN_USER_ID` → confirm PH KYC is approved. On-chain Stellar settlement works with no prefund.
 3. Fystack key pair → `npm run probe:fystack` → record the result.
 4. Add a funded platform signer secret for Trustless Work submissions (testnet only). The deployed contract already uses the funded `tulay-deployer` identity. To put its secret in `.env.local` without printing it:
@@ -345,8 +345,8 @@ To test a live smart account, set both demo flags to `0` **and** add at least on
    ```
 
    Or add `STELLAR_PLATFORM_SECRET=...` manually. Never commit `.env.local`.
-5. Set `TULAY_DEMO=0` and `NEXT_PUBLIC_TULAY_DEMO=0`, and set `TULAY_STAGE_ACCESS_CODE` to a non-empty secret.
-6. Run the two flows again, unlock the live demo from the header with the stage access code, and verify every live result is marked as live, not simulated.
+5. Set `TULAY_STAGE_ACCESS_CODE` to a non-empty secret.
+6. Run `npm run check:env`, then run the two flows again, unlock the app from the header with the stage access code, and verify every result is live.
 7. Make sure `.env.local` lives in `apps/web/` (the Next.js project and the check scripts do not read a repo-root `.env.local`).
 
-If a partner is slow, keep `TULAY_DEMO=1` and use the labeled fixtures. A working, honest demo beats a broken “live” one.
+If a partner is slow, fix the credential or surface the error honestly on `/status`. The app is live-testnet only and has no simulated fallback.

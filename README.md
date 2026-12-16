@@ -50,7 +50,7 @@ The result is one programmable lifecycle, not four disconnected integrations.
 | 🇹🇭 Thailand | **PromptPay** | THB | PromptPay | **READY** — same quote → order → settle path |
 | 🇧🇷 Brazil | **Pix** | BRL | Pix | **READY** — same quote → order → settle path |
 
-The corridor selector lives at the top of the cash-out console. Switching corridors changes the QR country hint, the quote currency, the FX preview, the payout labels and the local amount sent to Gaian. Demo fallbacks use realistic corridor rates and are always labelled **SIMULATED SANDBOX**.
+The corridor selector lives at the top of the cash-out console. Switching corridors changes the QR country hint, the quote currency, the FX preview, the payout labels and the local amount sent to Gaian. The app is live-testnet only: QR Ph has a sample payload and live Gaian route; VietQR, PromptPay and Pix need a real rail payload.
 
 ---
 
@@ -59,7 +59,7 @@ The corridor selector lives at the top of the cash-out console. Switching corrid
 | Layer | State |
 |---|---|
 | `TulayBridge` Soroban contract | **Deployed on testnet**, initialized with Reflector’s CEX USDC feed. 8/8 host tests pass. `lock_and_record` and `get_receipt` are live-proven. |
-| Next.js app | Full two-sided demo in **SIMULATED SANDBOX** mode, plus live server adapters. Multi-corridor quote, settlement and receipt UI. |
+| Next.js app | Live Stellar testnet two-sided app. Stage-access gated; no demo mode or simulated fallbacks. Multi-corridor quote, settlement and unified receipt UI. |
 | Trustless Work V2 | **V2 key validated; live escrow funded; milestone 1 released.** Recipient paid 9.97 USDC; 5 USDC remains for milestone 2. |
 | Gaian v2 | **Standard on-chain Stellar settlement proven twice** — ₱1,000 and ₱100 through the live API route. QR Ph is live; VietQR, PromptPay and Pix are ready corridors. Prefund is not required. |
 | Fystack | **Sandbox validated.** Stellar Testnet MPC wallet with XLM + USDC; a live escrow released 9.97 USDC to it. Treasury check returns `MPC_VERIFIED`. |
@@ -67,7 +67,7 @@ The corridor selector lives at the top of the cash-out console. Switching corrid
 | Reflector SEP-40 | Freshness-checked receipt price on-chain and in the unified receipt. |
 | Unified settlement store | Released tranches keyed by `escrowId:milestoneIndex`; cash-out consumes the exact tranche and rejects double spends. |
 
-The app defaults to deterministic, clearly labelled **SIMULATED SANDBOX** mode. Nothing in the demo moves real money.
+The app runs only against Stellar testnet with testnet USDC. No real funds move. Every remittance API action requires the stage access code, and missing partner credentials return explicit errors instead of placeholder results.
 
 ---
 
@@ -136,8 +136,8 @@ flowchart LR
 
 ### The three previously disconnected edges are now wired
 
-1. **Escrow creation → on-chain receipt.** `POST /api/remittance/create-escrow` calls `createEscrow()` and then `recordEscrowReceipt()` in `lib/stellar.ts`. The latter invokes `TulayBridge.lock_and_record`, which reads Reflector, stores the receipt, emits `tulay_lck` and returns a Stellar Expert link. With no funded signer, it returns deterministic `sim_...` metadata and never fabricates an explorer link.
-2. **Milestone release → Fystack custody.** `POST /api/remittance/release` approves the milestone when needed, signs/submits the Trustless Work release when the platform signer is present, then calls `recordFystackSettlement()`. That reads the MPC wallet’s Stellar USDC balance from Horizon and records a deterministic `fst_...` settlement ID plus `MPC_VERIFIED` / `LIQUIDITY_SHORTFALL` / `SIMULATED SANDBOX`.
+1. **Escrow creation → on-chain receipt.** `POST /api/remittance/create-escrow` calls `createEscrow()` and then `recordEscrowReceipt()` in `lib/stellar.ts`. The latter invokes `TulayBridge.lock_and_record`, which reads Reflector, stores the receipt, emits `tulay_lck` and returns a Stellar Expert link. If the receipt signer is not configured or the call fails, the route returns the escrow with `bridgeReceiptError` and never fabricates an explorer link.
+2. **Milestone release → Fystack custody.** `POST /api/remittance/release` approves the milestone when needed, signs/submits the Trustless Work release, then calls `recordFystackSettlement()`. That reads the MPC wallet’s Stellar USDC balance from Horizon and records a deterministic `fst_...` settlement ID plus `MPC_VERIFIED` / `LIQUIDITY_SHORTFALL` / `FYSTACK_CHECK_FAILED`.
 3. **Released tranche → cash-out → unified receipt.** The release is stored under `escrowId:milestoneIndex`. The sender console offers “Cash out this tranche”, which opens `/cashout?escrowId=...&milestone=...`. `POST /api/remittance/settle-qr` verifies and consumes that tranche, then `lib/receipts.ts` joins `get_receipt`, the Reflector tick, the Fystack settlement ID and the Gaian payment into one proof. A second cash-out of the same tranche returns `409 TRANCH_ALREADY_CASHED_OUT`.
 
 > **Durable stage store:** the tranche store persists to `apps/web/.data/settlement-store.json` (override with `TULAY_STATE_FILE`) so releases and receipts survive restarts on a single Node process. A cash-out reserves the tranche before any order is placed, and the reservation is cleared on failure. In production this would move to Redis/Postgres for multi-instance hosting. The on-chain receipt itself is permanent.
@@ -205,13 +205,13 @@ The live V2 escrow used the platform `G...` as approver/releaseSigner, a funded 
 | First proof | ₱1,000 → **15.9631354 USDC** at **63.5840** · order `f35f855d-82f3-40f8-be1c-e4c0e966e725` |
 | First payment tx | [`860a7b0c…d494c`](https://stellar.expert/explorer/testnet/tx/860a7b0cbea3544d726a42a87ca8fe1699616c96d919f5390795739d5dad494c) · verify `verified` · status `completed` |
 | App-route proof | ₱100 → **1.8086311 USDC** · order `e0b352c8-beba-4989-acab-a3a7d42516d3` |
-| App-route payment tx | [`ec5cca13…da1373`](https://stellar.expert/explorer/testnet/tx/ec5cca130498fcc7e0c89581c40c1385298e530d9278eaa38b768bd655da1373) · `ok: true`, `simulated: false`, status `completed` |
+| App-route payment tx | [`ec5cca13…da1373`](https://stellar.expert/explorer/testnet/tx/ec5cca130498fcc7e0c89581c40c1385298e530d9278eaa38b768bd655da1373) · `ok: true`, status `completed` |
 
 The payment was signed by the platform `G...`, submitted to Horizon, verified by Gaian and settled to the QR’s PHP beneficiary. **No prefund was used.** The app route runs the same flow: `parseQr` → `quote(chainId 148)` → `placeOrder` → sign → submit → `verifyOrder` → poll.
 
 ### Live stage lifecycle proof — 16 Dec 2026
 
-One complete live-testnet run through the app API routes with `TULAY_DEMO=0`, stage access unlocked, and every integration reporting `live`: escrow created and funded, on-chain receipt recorded, milestone approved and released, Fystack custody verified, Gaian QR Ph payout settled, unified receipt returned, and a second cash-out rejected with `409 TRANCH_ALREADY_CASHED_OUT`.
+One complete live-testnet run through the app API routes with stage access unlocked and every integration reporting `live`: escrow created and funded, on-chain receipt recorded, milestone approved and released, Fystack custody verified, Gaian QR Ph payout settled, unified receipt returned, and a second cash-out rejected with `409 TRANCH_ALREADY_CASHED_OUT`.
 
 | Item | Value |
 |---|---|
@@ -227,18 +227,9 @@ One complete live-testnet run through the app API routes with `TULAY_DEMO=0`, st
 
 The live release route approves the milestone with Trustless Work when needed, then releases it in the same request; the escrow payload omits fields the V2 beta API rejects. The real run moved 2 USDC into escrow and 1.8086311 USDC to Gaian, so later balances differ from the historical 100 USDC reconciliation below.
 
-### Multi-corridor sandbox proof
+### Multi-corridor readiness
 
-With `TULAY_DEMO=1`, the same quote endpoint returns corridor-specific local currency and rates, clearly marked **SIMULATED SANDBOX**:
-
-| Corridor | Local amount | Settlement | Rate |
-|---|---:|---:|---:|
-| 🇵🇭 QR Ph | ₱1,000 | 15.73 USDC | 63.5840 |
-| 🇻🇳 VietQR | ₫250,000 | 9.56 USDC | 26,150.0000 |
-| 🇹🇭 PromptPay | ฿500 | 15.43 USDC | 32.4000 |
-| 🇧🇷 Pix | R$50 | 9.23 USDC | 5.4200 |
-
-The demo release → cash-out test also proves the linked lifecycle: release `fst_sim_...`, cash out 9,537 PHP, unified receipt with `get_receipt` + Reflector + Fystack ID, then `409 TRANCH_ALREADY_CASHED_OUT` on a second attempt.
+The quote endpoint accepts the same request shape for PH, VN, TH and BR and returns a live Gaian quote for the selected corridor. QR Ph is the live-proven corridor with a sample QR payload; VietQR, PromptPay and Pix need a real rail payload from the Gaian tenant to complete a payout. There are no simulated quote or payout fallbacks.
 
 ### 100 USDC reconciliation
 
@@ -259,24 +250,24 @@ The new `lock_and_record` proof moves no USDC, so the reconciliation is unchange
 
 ## What works today
 
-1. **Sender demo** (`/send`)
+1. **Sender flow** (`/send`)
    - Connect/create an OpenZeppelin smart account (`C...`) with WebAuthn.
-   - Choose a global preset: **Goal-Protected Family Remittances**, **Borderless Remote Work & Micro-Grants**, or **Global QR Merchant Pay**. Live mode uses small 15 USDC presets that fit the funded testnet treasury.
+   - Choose a global preset: **Goal-Protected Family Remittances**, **Borderless Remote Work & Micro-Grants**, or **Global QR Merchant Pay**. Live testnet presets use small 15 USDC totals that fit the funded testnet treasury.
    - Pick the payout corridor and split the amount into milestones.
-   - Lock the escrow. Demo mode shows a labelled simulated Face ID prompt; live mode submits through the platform relayer behind the stage access gate.
+   - Lock the escrow. The platform relayer submits the Trustless Work escrow and TulayBridge receipt behind the stage access gate.
    - Read the `TulayBridge` receipt, `tulay_lck` event and Stellar Expert link.
    - Release a tranche; the release is checked against Fystack and linked to the cash-out console. Repeated releases for the same milestone are idempotent.
 
-2. **Recipient demo** (`/cashout`)
+2. **Recipient flow** (`/cashout`)
    - Select QR Ph (live) or VietQR / PromptPay / Pix (ready).
-   - Paste or scan a national QR payload. Demo mode uses per-corridor sandbox payloads; live non-PH corridors need a real rail payload.
+   - Paste or scan a national QR payload. QR Ph has a sample payload; non-PH corridors need a real rail payload.
    - Request a local-currency quote preview with FX rate and fee. Cash-out re-quotes with Gaian and places the order.
    - Run the Gaian on-chain Stellar order and show the settlement timeline.
    - If opened from a released tranche, cash out only that tranche; the unified receipt joins the on-chain receipt, Reflector tick, Fystack ID and Gaian payment. A concurrent or second cash-out is rejected.
-   - Every simulated output carries a visible **SIMULATED SANDBOX** badge.
+   - Failures return explicit errors; there are no simulated payouts.
 
 3. **Build status** (`/status`)
-   - Shows live / demo / unconfigured integrations.
+   - Shows live / unconfigured integrations.
    - Runs the **Fystack Stellar probe** against the configured wallet.
    - Lists current readiness notes and the submission deadline discrepancy.
 
@@ -333,37 +324,39 @@ Verify the oracle asset shape against the specific Reflector contract. Reflector
 cd apps/web
 npm install
 cp .env.example .env.local
+# fill the live testnet credentials, then:
+npm run check:env
 npm run dev
 ```
 
 Open <http://localhost:3000>.
 
-Put `.env.local` in **`apps/web/`** (the Next.js project and the `check:*` scripts do not read a repo-root `.env.local`). Keep `TULAY_DEMO=1` and `NEXT_PUBLIC_TULAY_DEMO=1` for the labelled sandbox.
+Put `.env.local` in **`apps/web/`** (the Next.js project and the `check:*` scripts do not read a repo-root `.env.local`). The app is live-testnet only; there is no demo mode flag.
 
-For a **live testnet stage run**:
+Host environment requirements:
 
-- Set `TULAY_DEMO=0` and `NEXT_PUBLIC_TULAY_DEMO=0` (the public flag is inlined at build time; rebuild after changing it).
-- Set a non-empty `TULAY_STAGE_ACCESS_CODE`. Every live remittance API call requires the browser to unlock with that code from the header; without the env var, live API calls are refused with `STAGE_ACCESS_NOT_CONFIGURED`.
-- Fill the platform signer, Trustless Work V2, Gaian and Fystack credentials. `FYSTACK_PRIVATE_KEY_PEM` is the deploy-friendly alternative to `FYSTACK_PRIVATE_KEY_PATH`.
-- Run the app as a **single long-lived Node process** (`npm run build && npm run start`), not serverless, because the tranche store is a JSON file on local disk.
+- Set a non-empty `TULAY_STAGE_ACCESS_CODE`. Every remittance API call requires the browser to unlock with that code from the header; without it, API calls are refused with `STAGE_ACCESS_NOT_CONFIGURED`.
+- Fill the platform signer, Trustless Work V2, Gaian and Fystack credentials. `FYSTACK_API_SECRET` (Server Secret HMAC) or `FYSTACK_PRIVATE_KEY_PEM` are the host-friendly Fystack options.
+- Run `npm run check:env` to validate the host setup without printing secrets.
+- Run the app as a **single long-lived Node process** (`npm run build && npm run start`), not serverless, because the tranche store is a JSON file on local disk. `run.bat` launches the local dev server and opens the browser.
 - For a deployed domain, set `NEXT_PUBLIC_SMART_ACCOUNT_RP_ID` to that domain and serve over HTTPS so WebAuthn passkeys work.
 - Check the platform testnet wallet holds enough USDC for the escrow total **and** the Gaian cash-out. Live create-escrow refuses early with a clear balance or recipient-trustline error when it does not.
 
-The live default presets total 15 USDC with a 5 USDC first tranche so one stage run fits the documented platform balance (~52 USDC). Top up the platform testnet account before a rehearsal or repeat run.
+The live default presets total 15 USDC with a 5 USDC first tranche so one stage run fits the documented platform balance. Top up the platform testnet account before a rehearsal or repeat run.
 
-### Live testnet stage checklist
+### Live testnet checklist
 
-1. `npm run check:trustless` and `npm run check:fystack-treasury` (read-only checks).
-2. `npm run smoke:demo` in demo mode to verify the full API lifecycle on your machine.
-3. Build with live flags (`TULAY_DEMO=0`, `NEXT_PUBLIC_TULAY_DEMO=0`), start the server, unlock the header with the stage access code, and confirm `/status` shows **Live mode**.
-4. Create one small live escrow, release tranche 1, open the cash-out link, request a quote with your real QR Ph payload, and settle.
-5. Re-open the cash-out link to confirm the tranche is marked already cashed out, and keep a backup screen recording of the live run.
-6. Delete `apps/web/.data/settlement-store.json` before a clean rehearsal if you want to clear old tranche records.
+1. `npm run check:env`, `npm run check:trustless` and `npm run check:fystack-treasury` (read-only checks).
+2. Build and start the server, unlock the header with the stage access code, and confirm `/status` shows all five integrations **live**.
+3. Create one small live escrow, release tranche 1, open the cash-out link, request a quote with your real QR Ph payload, and settle.
+4. Re-open the cash-out link to confirm the tranche is marked already cashed out, and keep a backup screen recording of the live run.
+5. Delete `apps/web/.data/settlement-store.json` before a clean rehearsal if you want to clear old tranche records.
 
 ### 3. Live checks
 
 ```bash
 cd apps/web
+npm run check:env            # validate required live testnet env vars
 npm run check:trustless        # Trustless Work V2 key
 npm run check:escrow           # deploy a live escrow
 npm run check:fund-release     # fund + release a milestone (spends USDC)
@@ -375,16 +368,16 @@ npm run check:fystack-treasury # read the MPC Stellar USDC balance
 
 ---
 
-## 90-second demo script
+## 90-second walkthrough
 
 1. **Landing page** — “Send USDC borderless. They settle in local currency.” Point at the four corridor cards: QR Ph live, VietQR/PromptPay/Pix ready.
-2. **Sender** — use the demo wallet. Pick **Goal-Protected Family Remittances** (or a remote-work / merchant preset). Choose the payout corridor; the indicative local amount updates.
-3. **Lock** — Face ID prompt (simulated, labelled). The escrow card appears with the Trustless Work contract ID, the `TulayBridge` receipt, `tulay_lck` and a Stellar Expert link (or a clearly labelled deterministic sandbox receipt).
+2. **Sender** — create or reconnect the passkey smart account. Pick **Goal-Protected Family Remittances** (or a remote-work / merchant preset). Choose the payout corridor; the indicative local amount updates.
+3. **Lock** — unlock the app with the stage access code and lock the escrow. The escrow card appears with the Trustless Work contract ID, the `TulayBridge` receipt, `tulay_lck` and a Stellar Expert link.
 4. **Release** — release the first tranche. Show the Fystack custody status and the “Cash out this tranche” link.
 5. **Recipient** — the link opens `/cashout` with the tranche pre-filled. Switch between QR Ph, VietQR, PromptPay and Pix to show the currency/FX labels change.
 6. **Quote** — show the local rate, the 120-second quote, and the USDC settlement.
 7. **Cash out** — show the four-step timeline and the unified proof: `get_receipt`, Reflector SEP-40, Fystack settlement ID and the Gaian payment.
-8. **Status** — show the honest integration map and the Fystack Stellar treasury check.
+8. **Status** — show the integration map and the Fystack Stellar treasury probe.
 
 ---
 
@@ -407,9 +400,7 @@ All secrets are server-side. The browser only receives public configuration. See
 
 | Variable | Purpose |
 |---|---|
-| `TULAY_DEMO` | `1` = deterministic **SIMULATED SANDBOX**; `0` = use live adapters when configured. |
-| `NEXT_PUBLIC_TULAY_DEMO` | Client-side mirror of the demo flag, inlined at build time. Keep in sync with `TULAY_DEMO`. |
-| `TULAY_STAGE_ACCESS_CODE` | **Required in live mode.** Shared code that unlocks live remittance API calls in a browser for 12 hours via an HttpOnly signed cookie. |
+| `TULAY_STAGE_ACCESS_CODE` | **Required.** Shared code that unlocks remittance API calls in a browser for 12 hours via an HttpOnly signed cookie. |
 | `TULAY_STATE_FILE` | Optional path for the durable JSON tranche/receipt store. Defaults to `apps/web/.data/settlement-store.json`. |
 | `TULAY_BRIDGE_CONTRACT_ID` | Deployed `TulayBridge` contract for `lock_and_record` / `get_receipt`. |
 | `REFLECTOR_ORACLE_CONTRACT_ID` | Oracle used at `init` time. |
@@ -428,7 +419,7 @@ All secrets are server-side. The browser only receives public configuration. See
 | `NEXT_PUBLIC_SMART_ACCOUNT_RELAYER_URL` | Public relayer proxy for fee sponsorship. |
 | `NEXT_PUBLIC_SMART_ACCOUNT_RP_ID` | WebAuthn relying-party ID; set to the deployed domain so passkeys work outside localhost. |
 
-**Live vs sandbox:** live mode needs the platform signer, Trustless Work key, Gaian keys/user and (for the custody check) Fystack keys + wallet ID. Missing any of them degrades that leg to a labelled sandbox fallback; it never silently claims a live payout.
+**Live-only enforcement:** the app needs the platform signer, Trustless Work key, Gaian keys/user and Fystack keys + wallet ID. Missing credentials return explicit errors and are shown as `unconfigured` on `/status`; there are no simulated fallbacks. Run `npm run check:env` on the host to validate the configuration without printing secrets.
 
 ---
 
@@ -484,6 +475,8 @@ Tests cover fresh, stale, future, duplicate, below-minimum, zero, unauthorized a
 │       ├── components/
 │       │   ├── sender-console.tsx
 │       │   ├── cashout-console.tsx
+│       │   ├── mobile-nav.tsx
+│       │   ├── stage-access-gate.tsx
 │       │   └── qr-scanner.tsx
 │       └── lib/
 │           ├── escrow.ts        # Trustless Work V2 adapter
@@ -496,8 +489,7 @@ Tests cover fresh, stale, future, duplicate, below-minimum, zero, unauthorized a
 │           ├── stage-access.ts      # live stage unlock cookie
 │           ├── balances.ts          # live treasury/recipient preflight
 │           ├── format.ts        # corridor config + currency helpers
-│           ├── passkey-client.ts
-│           └── demo.ts          # deterministic sandbox fixtures
+│           └── passkey-client.ts
 ├── Cargo.toml
 ├── package.json
 └── README.md
@@ -505,37 +497,27 @@ Tests cover fresh, stale, future, duplicate, below-minimum, zero, unauthorized a
 
 ---
 
-## What is real vs simulated
+## Live testnet behavior
 
-**Real and live-proven on Stellar Testnet**
+Every feature runs against Stellar testnet:
 
 - `TulayBridge` deploy, init, `lock_and_record` and `get_receipt`.
 - Reflector SEP-40 price read with freshness checks.
-- Trustless Work V2 escrow deploy/fund/release.
-- Fystack Stellar MPC wallet with an active USDC trustline and 9.97 USDC.
+- Trustless Work V2 escrow deploy/fund/approve/release.
+- Fystack Stellar MPC wallet with an active USDC trustline and USDC treasury checks.
 - Gaian QR Ph on-chain orders, verification and completed settlements.
-- Multi-corridor quote routing (PH/VN/TH/BR) through the same API shape.
+- Multi-corridor quote routing (PH/VN/TH/BR) through the same API shape; VN/TH/BR need real rail payloads for a live payout.
 
-**Clearly labelled SIMULATED SANDBOX**
-
-- Simulated Face ID prompts and the demo wallet when `TULAY_DEMO=1`.
-- Escrow/deploy/release fixtures when no live partner keys are configured.
-- Gaian and Fystack fallbacks when keys or the platform signer are absent.
-- Per-corridor sandbox QR placeholders in demo mode (the PH sample is QR-shaped; READY corridors use visibly labelled sandbox placeholders).
-- `sim_...` transaction references are not real hashes and never link to Stellar Expert.
-
-Live mode (`TULAY_DEMO=0`) never shows the simulated Face ID prompt and never converts a live Gaian failure into a simulated payout. Live tranches and receipt pointers persist to `.data/settlement-store.json` across restarts.
-
-The UI labels every simulated result. Do not remove those labels to make the demo look more live.
+There is no demo mode, demo wallet, simulated Face ID, or deterministic fixture fallback. Missing credentials, failed quotes, failed releases, and timeout errors are surfaced explicitly to the user. Live tranches and receipt pointers persist to `.data/settlement-store.json` across restarts; the on-chain receipt itself is permanent.
 
 ---
 
 ## Security and production notes
 
 - The platform secret is **server-side only**. In production, replace the hot key with a relayer or HSM-backed signer.
-- Live mode refuses remittance API calls until the browser unlocks with `TULAY_STAGE_ACCESS_CODE`. The cookie is HttpOnly, SameSite=Lax, HMAC-signed, and valid for 12 hours. This is a stage gate, not full user authentication; do not expose a funded live deployment without it.
+- The app refuses remittance API calls until the browser unlocks with `TULAY_STAGE_ACCESS_CODE`. The cookie is HttpOnly, SameSite=Lax, HMAC-signed, and valid for 12 hours. This is a stage gate, not full user authentication; do not expose a funded live deployment without it.
 - The tranche store is a durable JSON file for a single Node process with idempotent release writes and a persisted cash-out reservation. Use Redis/Postgres before running multiple instances or serverless functions.
-- A Gaian timeout or failure in live mode returns an error instead of a simulated payout. If a live request fails after submission, check the Gaian dashboard/order ID before retrying; the tranche cap is enforced immediately after the quote and before any order or Stellar payment is signed.
+- A Gaian timeout or failure returns an error and never a placeholder payout. If a live request fails after submission, check the Gaian dashboard/order ID before retrying; the tranche cap is enforced immediately after the quote and before any order or Stellar payment is signed.
 - The Fystack check verifies treasury liquidity; it does not create a withdrawal. A production payout rail would add an explicit withdrawal policy.
 - V2 Trustless Work rejects `C...` approvers/releaseSigners. Tuláy uses a platform `G...` relayer signer; live actions are protected by the stage access gate. The browser smart account is created with a real WebAuthn passkey, but in this testnet build the platform relayer signs the TulayBridge receipt and submits the release.
 - Every receiver needs a funded testnet account and a USDC trustline.

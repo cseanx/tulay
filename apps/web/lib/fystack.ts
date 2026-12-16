@@ -70,7 +70,7 @@ export function fystackSdk(): FystackSDK {
     throw new AppError("Fystack sandbox credentials are not configured.", {
       code: "FYSTACK_NOT_CONFIGURED",
       status: 503,
-      hint: "Set FYSTACK_API_KEY plus either FYSTACK_API_SECRET (HMAC) or FYSTACK_PRIVATE_KEY_PATH/_PEM (Ed25519), and FYSTACK_WORKSPACE_ID. Or keep TULAY_DEMO=1.",
+      hint: "Set FYSTACK_API_KEY plus either FYSTACK_API_SECRET (HMAC) or FYSTACK_PRIVATE_KEY_PATH/_PEM (Ed25519), and FYSTACK_WORKSPACE_ID.",
     });
   }
 
@@ -100,7 +100,6 @@ export async function createMpcWallet(name: string) {
   return {
     walletId: result.wallet_id,
     status: result.status,
-    simulated: false,
   };
 }
 
@@ -163,7 +162,6 @@ export async function probeStellarSupport(walletId?: string) {
 
   return {
     supported,
-    simulated: false,
     walletId: resolvedWalletId,
     assets: summaries,
     evidence: supported
@@ -171,7 +169,7 @@ export async function probeStellarSupport(walletId?: string) {
       : "No Stellar/XLM asset or Stellar address type was found in the Fystack wallet assets.",
     recommendation: supported
       ? "Confirm the deposit address and network id with Fystack before sending escrow USDC to it."
-      : "Confirm Stellar support with Fystack. Until then, keep the platform-treasury settlement leg and label it as simulated or off-chain.",
+      : "Confirm Stellar support with Fystack before treating this wallet as a Stellar settlement account.",
   };
 }
 
@@ -181,7 +179,6 @@ export type FystackLiquidity = {
   usdcBalance: number | null;
   stellarSupported: boolean;
   assets: AssetSummary[];
-  simulated: false;
 };
 
 type HorizonBalance = {
@@ -260,7 +257,6 @@ export async function getTreasuryLiquidity(
     usdcBalance,
     stellarSupported,
     assets: summaries,
-    simulated: false,
   };
 }
 
@@ -270,7 +266,6 @@ export type FystackSettlementRecord = {
   treasuryUsdc: number | null;
   walletId: string | null;
   walletAddress: string | null;
-  simulated: boolean;
   checkedAt: string;
 };
 
@@ -288,16 +283,20 @@ export async function recordFystackSettlement(input: {
     input.milestoneIndex,
   );
 
-  if (!isFystackConfigured() || !env.fystack.walletId) {
-    return {
-      fystackSettlementId,
-      custodyStatus: "SIMULATED SANDBOX",
-      treasuryUsdc: null,
-      walletId: env.fystack.walletId || null,
-      walletAddress: null,
-      simulated: true,
-      checkedAt: new Date().toISOString(),
-    };
+  if (!isFystackConfigured()) {
+    throw new AppError("Fystack credentials are not configured.", {
+      code: "FYSTACK_NOT_CONFIGURED",
+      status: 503,
+      hint: "Set FYSTACK_API_KEY and FYSTACK_API_SECRET or an Ed25519 private key, then retry.",
+    });
+  }
+
+  if (!env.fystack.walletId) {
+    throw new AppError("FYSTACK_WALLET_ID is not configured.", {
+      code: "FYSTACK_WALLET_ID_MISSING",
+      status: 503,
+      hint: "Add the Fystack MPC wallet ID to the host environment, then retry.",
+    });
   }
 
   const liquidity = await getTreasuryLiquidity(env.fystack.walletId);
@@ -316,7 +315,6 @@ export async function recordFystackSettlement(input: {
     treasuryUsdc: liquidity.usdcBalance,
     walletId: liquidity.walletId,
     walletAddress: liquidity.address,
-    simulated: false,
     checkedAt: new Date().toISOString(),
   };
 }

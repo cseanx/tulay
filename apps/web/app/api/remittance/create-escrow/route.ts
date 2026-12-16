@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { assertLiveEscrowFunding } from "@/lib/balances";
-import { demoEscrow } from "@/lib/demo";
 import { env } from "@/lib/env";
+import { AppError, toAppError } from "@/lib/errors";
 import { createEscrow, isTrustlessWorkConfigured } from "@/lib/escrow";
-import { toAppError } from "@/lib/errors";
 import { corridorConfig } from "@/lib/format";
 import { createEscrowSchema } from "@/lib/schemas";
 import { stageAccessBlockResponse } from "@/lib/stage-access";
@@ -34,21 +33,15 @@ export async function POST(request: NextRequest) {
   const corridor = parsed.data.corridor;
 
   try {
-    if (env.demoMode || !isTrustlessWorkConfigured()) {
-      return NextResponse.json({
-        ok: true,
-        simulated: true,
-        fallbackReason:
-          "SIMULATED SANDBOX: Trustless Work or the platform signer is not configured.",
-        escrow: demoEscrow({
-          title: parsed.data.title,
-          engagementId: parsed.data.engagementId,
-          sender: parsed.data.senderContractId,
-          recipient: parsed.data.recipientAddress,
-          corridor,
-          milestones: parsed.data.milestones,
-        }),
-      });
+    if (!isTrustlessWorkConfigured() || !env.stellar.platformSecret) {
+      throw new AppError(
+        "Trustless Work or the platform signer is not configured.",
+        {
+          code: "TRUSTLESS_WORK_NOT_CONFIGURED",
+          status: 503,
+          hint: "Set TRUSTLESS_WORK_API_KEY, STELLAR_PLATFORM_ADDRESS and STELLAR_PLATFORM_SECRET on the host.",
+        },
+      );
     }
 
     const totalUsdc = parsed.data.milestones.reduce(
@@ -79,13 +72,11 @@ export async function POST(request: NextRequest) {
 
       return NextResponse.json({
         ok: true,
-        simulated: false,
         escrow: { ...escrow, corridor, bridgeReceipt },
       });
     } catch (receiptError) {
       return NextResponse.json({
         ok: true,
-        simulated: false,
         escrow: {
           ...escrow,
           corridor,

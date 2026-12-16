@@ -9,10 +9,6 @@ export const STAGE_ACCESS_COOKIE = "tulay_stage_access";
 const TOKEN_CONTEXT = "tulay-stage-access-v1";
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
-export function isStageGateActive(): boolean {
-  return !env.demoMode;
-}
-
 export function isStageAccessConfigured(): boolean {
   return env.stage.accessCode.length > 0;
 }
@@ -56,7 +52,6 @@ export function verifyStageAccessCode(input: string): boolean {
 }
 
 export function isStageAuthorized(request: NextRequest): boolean {
-  if (!isStageGateActive()) return true;
   if (!isStageAccessConfigured()) return false;
   return verifyStageToken(request.cookies.get(STAGE_ACCESS_COOKIE)?.value);
 }
@@ -72,22 +67,21 @@ export function isSecureRequest(request: NextRequest): boolean {
 }
 
 /**
- * Returns an error response when a live-mode request has not been unlocked
- * with the stage access code. Demo mode is always open.
+ * Returns an error response when a request has not been unlocked with the
+ * stage access code. The app is live-testnet only, so every protected route
+ * uses this guard.
  */
 export function stageAccessBlockResponse(
   request: NextRequest,
 ): NextResponse | null {
-  if (!isStageGateActive()) return null;
-
   if (!isStageAccessConfigured()) {
     return NextResponse.json(
       {
         ok: false,
         error:
-          "Live mode is locked because the stage access code is not configured on this server.",
+          "This live app is locked because the stage access code is not configured on the server.",
         code: "STAGE_ACCESS_NOT_CONFIGURED",
-        hint: "Set TULAY_STAGE_ACCESS_CODE to a non-empty secret, restart the server, then unlock the live demo.",
+        hint: "Set TULAY_STAGE_ACCESS_CODE to a non-empty secret, restart the server, then unlock the app.",
       },
       { status: 503 },
     );

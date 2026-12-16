@@ -106,7 +106,7 @@ export default function Home() {
                 href="/send"
                 className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
               >
-                Start the sender demo
+                Start the sender flow
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
@@ -194,7 +194,7 @@ export default function Home() {
       <section id="how" className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <h2 className="max-w-2xl font-serif text-4xl leading-tight tracking-[-0.02em] sm:text-5xl">
-            Most remittance demos stop at the send.
+            Most remittance flows stop at the send.
             <span className="text-muted-foreground">
               {" "}
               Tuláy finishes the journey.
@@ -283,7 +283,7 @@ export default function Home() {
           </h2>
           <p className="max-w-sm text-sm leading-6 text-muted-foreground">
             Secrets live on the server. The browser only touches the passkey and
-            the camera. Simulated outputs are always labeled.
+            the camera. Every step runs against Stellar testnet.
           </p>
         </div>
 
@@ -352,10 +352,10 @@ export default function Home() {
                 Send from anywhere. Cash out where it matters.
               </h2>
               <p className="mt-4 max-w-lg text-sm leading-6 text-muted-foreground">
-                The sender demo creates a milestone escrow and releases a
-                tranche. The recipient demo scans a national QR, locks a local
-                quote, and shows the settlement. Every simulated result is
-                marked.
+                The sender flow creates a milestone escrow and releases a
+                tranche. The recipient flow scans a national QR, previews a
+                local quote, and shows the settlement. Every step is anchored by
+                a real testnet receipt.
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">

@@ -16,7 +16,6 @@ import type { ReleasedTranche } from "./types";
 export type EscrowReceiptRef = {
   txHash: string;
   explorerUrl: string | null;
-  simulated: boolean;
   recordedAt: string;
 };
 
@@ -242,7 +241,7 @@ export function markTrancheCashedOut(
   return updated;
 }
 
-/** Test/demo helper; not exposed over HTTP. */
+/** Test helper; not exposed over HTTP. */
 export function resetSettlementStore(): void {
   store.releases.clear();
   store.receipts.clear();

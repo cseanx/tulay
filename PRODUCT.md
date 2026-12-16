@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Primary: Stellar Build Your Bridge 2026 judges and Demo Day viewers evaluating the submission — they must grasp the mechanism quickly, trust the honesty of live-vs-simulated labeling, and be able to replay the 90-second demo flow themselves.
+Primary: Stellar Build Your Bridge 2026 judges and Demo Day viewers evaluating the submission — they must grasp the mechanism quickly, trust the live testnet status and error reporting, and be able to replay the 90-second live flow themselves.
 
 In-product personas (demonstration, not real users): a sender locking USDC against milestones (family remittances, remote work and micro-grants, merchant pay) and a recipient cashing out a released tranche through a national QR rail.
 
@@ -23,13 +23,13 @@ A remittance is a programmable lifecycle, not one payment: milestone escrow → 
 ## Operating Context
 
 - Hackathon submission for Stellar Build Your Bridge 2026 (Payments & Remittances main track, plus the Fystack & Gaian partner track); Demo Day replay of a scripted 90-second flow: landing → send → release → cashout → unified receipt → status.
-- The app defaults to `TULAY_DEMO=1`: deterministic SIMULATED SANDBOX with visible labels. Live testnet proofs exist and are linked in README; demo mode must never look live.
-- Judged partly on honesty: every simulated result is labeled; explorer links appear only for real transaction hashes.
+- The app is live-testnet only: real testnet adapters, testnet USDC, and stage-access gated API actions. There is no demo mode or simulated fallback.
+- Judged partly on honesty: missing credentials and failed actions return explicit errors; explorer links appear only for real transaction hashes.
 
 ## Capabilities and Constraints
 
 - Four surfaces: `/` landing, `/send` sender console, `/cashout` multi-corridor cash-out console, `/status` integration map.
-- Existing capabilities that must keep working: demo wallet (OpenZeppelin smart account), corridor presets, milestone split, Face ID simulation, escrow lock + TulayBridge receipt, tranche release, quote lock, QR paste/scan, settlement timeline, unified receipt, Fystack probe.
+- Existing capabilities that must keep working: OpenZeppelin passkey smart account, corridor presets, milestone split, live escrow lock + TulayBridge receipt, tranche release, quote preview, QR paste/scan, settlement timeline, unified receipt, Fystack probe.
 - Corridors: PH/QR Ph (LIVE), VN/VietQR, TH/PromptPay, BR/Pix (READY) — typed config in `apps/web/lib/format.ts`.
 - Stack: Next.js 15 App Router, React 19, Tailwind CSS 4 tokens, lucide-react; API routes and `lib/` business logic are fixed; this redesign is presentation-only.
 - The tranche store is an in-memory demo map; a server restart clears it. The on-chain receipt is permanent.
@@ -43,11 +43,11 @@ A remittance is a programmable lifecycle, not one payment: milestone escrow → 
 ## Evidence on Hand
 
 - Real testnet proofs in README: deployed TulayBridge contract, Reflector CEX oracle, live Trustless Work escrows, Fystack MPC wallet, two completed Gaian QR Ph orders (₱1,000 and ₱100), 100 USDC reconciliation, 8/8 contract host tests.
-- Deterministic demo fixtures in `apps/web/lib/demo.ts`; no real user stories, testimonials, photos, or marketing assets exist — future work must not fabricate any.
+- Live testnet transaction proofs in `README.md`; no real user stories, testimonials, photos, or marketing assets exist — future work must not fabricate any.
 
 ## Product Principles
 
-- Honesty is the product: labels for simulated vs live are part of the design, never decoration to strip.
+- Honesty is the product: failures and unconfigured integrations are surfaced plainly, never replaced with placeholder payouts.
 - Finish the last mile: every surface shows the sender→recipient journey, not just the send.
 - Milestones are the rhythm: tranches, not lump sums.
 - One lifecycle, four layers: escrow, receipt, custody, and settlement read as one flow.

@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { demoFystackProbe } from "@/lib/demo";
 import { env } from "@/lib/env";
-import { toAppError } from "@/lib/errors";
+import { AppError, toAppError } from "@/lib/errors";
 import { isFystackConfigured, probeStellarSupport } from "@/lib/fystack";
 import { probeFystackSchema } from "@/lib/schemas";
 import { stageAccessBlockResponse } from "@/lib/stage-access";
@@ -29,12 +28,11 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    if (env.demoMode || !isFystackConfigured()) {
-      return NextResponse.json({
-        ok: true,
-        fallbackReason:
-          "SIMULATED SANDBOX: Fystack credentials are not configured.",
-        ...demoFystackProbe(),
+    if (!isFystackConfigured()) {
+      throw new AppError("Fystack credentials are not configured.", {
+        code: "FYSTACK_NOT_CONFIGURED",
+        status: 503,
+        hint: "Set FYSTACK_API_KEY and FYSTACK_API_SECRET or an Ed25519 private key on the host.",
       });
     }
 

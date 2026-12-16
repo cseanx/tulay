@@ -11,12 +11,11 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Integration status",
   description:
-    "Which Tuláy integrations are live, which are simulated, and the readiness notes for the live testnet demo.",
+    "Live Stellar testnet integration status and readiness notes for Tuláy.",
 };
 
 const stateTone = {
   live: "success",
-  demo: "warning",
   unconfigured: "danger",
 } as const;
 
@@ -54,7 +53,7 @@ const INTEGRATIONS = [
     name: "Reflector",
     state: integrationState.reflector,
     detail: "SEP-40 tick + TulayBridge receipt",
-    note: "The testnet contract and oracle are configured. In demo mode the receipt route still returns a fixture; set TULAY_DEMO=0 to read the live receipt.",
+    note: "The testnet contract and oracle are configured. Receipts are read live from TulayBridge via RPC simulation.",
   },
 ] as const;
 
@@ -109,18 +108,18 @@ export default function StatusPage() {
       <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
         <div>
           <h1 className="max-w-2xl font-serif text-3xl leading-tight tracking-[-0.03em] sm:text-4xl lg:text-5xl">
-            What is live, what is simulated.
+            Live on Stellar testnet.
           </h1>
           <p className="mt-4 max-w-[62ch] text-sm leading-6 text-muted-foreground">
             The contract is real and tested. The external rails are wired behind
-            server-only adapters and clearly labelled fallbacks. This page is
-            the honest map for the live testnet stage demo.
+            server-only adapters with no demo fallbacks. This page is the honest
+            integration map for the live testnet app.
           </p>
         </div>
         <div className="max-w-xs rounded-2xl border border-border bg-card/70 p-4 text-xs leading-5 text-muted-foreground">
           <p className="inline-flex items-center gap-2 font-semibold text-foreground">
-            <StatusDot tone={env.demoMode ? "warning" : "success"} pulse />
-            {env.demoMode ? "Demo mode" : "Live mode"}
+            <StatusDot tone="success" pulse />
+            Live testnet
           </p>
           <p className="mt-2">
             Stellar {env.stellar.network} ·{" "}
@@ -128,7 +127,7 @@ export default function StatusPage() {
           </p>
           <p className="mt-1">
             Stage access code:{" "}
-            {env.stage.accessCode ? "configured" : env.demoMode ? "not needed in demo" : "missing"}
+            {env.stage.accessCode ? "configured" : "missing"}
           </p>
         </div>
       </div>
@@ -162,7 +161,7 @@ export default function StatusPage() {
         <Card className="p-5">
           <Stat
             label="Receipt reader"
-            value={integrationState.reflector === "live" ? "Ready" : "Demo"}
+            value={integrationState.reflector === "live" ? "Ready" : "Unconfigured"}
             detail="TulayBridge.get_receipt via RPC simulation"
           />
         </Card>
@@ -253,12 +252,10 @@ export default function StatusPage() {
             Safety rule
           </h2>
           <p className="mt-3 max-w-[62ch] text-sm leading-6 text-muted-foreground">
-            If a live rail is unavailable, the app returns a deterministic
-            fixture tagged{" "}
-            <span className="font-mono text-xs">SIMULATED SANDBOX</span> and
-            shows it in the UI. Demo Day never presents a simulation as a real
-            payout. Live testnet mutations require the stage access code and
-            only spend testnet USDC from the platform treasury.
+            If a live rail is unavailable, the app returns an explicit error and
+            never presents a placeholder payout. Live testnet mutations require
+            the stage access code and only spend testnet USDC from the platform
+            treasury.
           </p>
         </div>
       </section>
@@ -268,7 +265,7 @@ export default function StatusPage() {
           Built for Stellar Build Your Bridge 2026 · Payments &amp; Remittances
         </span>
         <Link href="/send" className="inline-flex min-h-11 items-center gap-1 font-medium text-foreground hover:underline">
-          Open the sender demo <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          Open the sender flow <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       </div>
     </div>

@@ -8,7 +8,6 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const health: IntegrationHealth = {
     ok: true,
-    demoMode: env.demoMode,
     network: env.stellar.network,
     contractId: env.stellar.bridgeContractId || null,
     integrations: integrationState,

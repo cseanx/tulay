@@ -43,19 +43,11 @@ if (!platformAddress && platformSecret) {
   }
 }
 
-const liveRequested = read("TULAY_DEMO", "1") === "0";
-const hasAnyLiveCredential = Boolean(
-  trustlessWorkApiKey || gaianApiKey || fystackApiKey,
-);
-
-export const isDemoMode = !liveRequested || !hasAnyLiveCredential;
-
 export const env = {
-  demoMode: isDemoMode,
   appName: read("NEXT_PUBLIC_APP_NAME", "Tuláy"),
   stage: {
-    // Live mode requires this code before any API call can spend testnet USDC
-    // through the platform signer. Demo mode never requires it.
+    // Every remittance API call that reads data or spends testnet USDC
+    // requires this code before the server will act.
     accessCode: read("TULAY_STAGE_ACCESS_CODE"),
     // Durable JSON store for released tranches and receipt references.
     // Defaults to apps/web/.data/settlement-store.json when empty.
@@ -121,7 +113,6 @@ export const env = {
         : ("onchain" as const),
     chainId: Number(read("GAIAN_STELLAR_CHAIN_ID", "148")),
     settlementCurrency: read("GAIAN_SETTLEMENT_CURRENCY", "USDC"),
-    sandboxFallback: read("GAIAN_SANDBOX_FALLBACK", "1") === "1",
   },
   fystack: {
     apiKey: fystackApiKey,
@@ -131,7 +122,6 @@ export const env = {
     workspaceId: read("FYSTACK_WORKSPACE_ID"),
     walletId: read("FYSTACK_WALLET_ID"),
     environment: read("FYSTACK_ENV", "sandbox") === "production" ? "production" : "sandbox",
-    sandboxFallback: read("FYSTACK_SANDBOX_FALLBACK", "1") === "1",
   },
   smartAccount: {
     accountWasmHash: smartAccountWasmHash,
@@ -142,36 +132,31 @@ export const env = {
 } as const;
 
 export const integrationState = {
-  trustlessWork: isDemoMode
-    ? ("demo" as const)
-    : trustlessWorkApiKey &&
-        env.stellar.platformAddress &&
-        env.stellar.platformSecret
+  trustlessWork:
+    trustlessWorkApiKey &&
+    env.stellar.platformAddress &&
+    env.stellar.platformSecret
       ? ("live" as const)
       : ("unconfigured" as const),
-  gaian: isDemoMode
-    ? ("demo" as const)
-    : gaianApiKey && gaianApiSecret && gaianUserId
+  gaian:
+    gaianApiKey && gaianApiSecret && gaianUserId
       ? ("live" as const)
       : ("unconfigured" as const),
-  fystack: isDemoMode
-    ? ("demo" as const)
-    : fystackApiKey &&
-        (fystackApiSecret ||
-          env.fystack.privateKeyPem ||
-          (env.fystack.privateKeyPath && existsSync(env.fystack.privateKeyPath)))
+  fystack:
+    fystackApiKey &&
+    (fystackApiSecret ||
+      env.fystack.privateKeyPem ||
+      (env.fystack.privateKeyPath && existsSync(env.fystack.privateKeyPath)))
       ? ("live" as const)
       : ("unconfigured" as const),
-  smartAccount: isDemoMode
-    ? ("demo" as const)
-    : env.smartAccount.accountWasmHash &&
-        env.smartAccount.webauthnVerifierAddress &&
-        env.smartAccount.relayerUrl
+  smartAccount:
+    env.smartAccount.accountWasmHash &&
+    env.smartAccount.webauthnVerifierAddress &&
+    env.smartAccount.relayerUrl
       ? ("live" as const)
       : ("unconfigured" as const),
-  reflector: isDemoMode
-    ? ("demo" as const)
-    : env.stellar.bridgeContractId && env.stellar.reflectorOracleContractId
+  reflector:
+    env.stellar.bridgeContractId && env.stellar.reflectorOracleContractId
       ? ("live" as const)
       : ("unconfigured" as const),
 };

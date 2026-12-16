@@ -39,8 +39,6 @@ import type {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const isDemo = process.env.NEXT_PUBLIC_TULAY_DEMO !== "0";
-
 function apiErrorMessage(
   payload: { error?: string; hint?: string },
   fallback: string,
@@ -53,12 +51,10 @@ export function CashoutConsole() {
   const config = corridorConfig(corridor);
 
   const [qrString, setQrString] = useState(
-    () => corridorConfig(DEFAULT_CORRIDOR).demoQr,
+    () => corridorConfig(DEFAULT_CORRIDOR).sampleQr ?? "",
   );
   const [amountLocal, setAmountLocal] = useState(
-    isDemo
-      ? corridorConfig(DEFAULT_CORRIDOR).demoAmount
-      : corridorConfig(DEFAULT_CORRIDOR).liveAmount,
+    corridorConfig(DEFAULT_CORRIDOR).liveAmount,
   );
   const [showScanner, setShowScanner] = useState(false);
   const [quote, setQuote] = useState<QuoteView | null>(null);
@@ -128,7 +124,7 @@ export function CashoutConsole() {
 
         if (response.status === 401) {
           setNotice(
-            "Unlock the live demo from the header to load this released tranche.",
+            "Unlock the app from the header to load this released tranche.",
           );
           return;
         }
@@ -179,16 +175,15 @@ export function CashoutConsole() {
     const nextConfig = corridorConfig(next);
     setCorridor(next);
     if (!tranche) {
-      setAmountLocal(isDemo ? nextConfig.demoAmount : nextConfig.liveAmount);
+      setAmountLocal(nextConfig.liveAmount);
     }
     setQrString((current) => {
       const isSample =
         !current ||
-        current === previousConfig.demoQr ||
-        (isDemo && current.startsWith("TULAY-SANDBOX-"));
+        (previousConfig.sampleQr !== undefined &&
+          current === previousConfig.sampleQr);
       if (!isSample) return current;
-      if (isDemo) return nextConfig.demoQr;
-      return next === "PH" ? nextConfig.demoQr : "";
+      return nextConfig.sampleQr ?? "";
     });
     setQuote(null);
     setPayout(null);
@@ -233,9 +228,7 @@ export function CashoutConsole() {
       setQuote(payload.quote);
       setNowMs(Date.now());
       setNotice(
-        payload.quote.simulated
-          ? `SIMULATED SANDBOX ${config.rail} quote. No ${config.currency} or USDC moved.`
-          : `${config.rail} quote preview locked by Gaian. Cash out re-quotes and places the order.`,
+        `${config.rail} quote preview locked by Gaian. Cash out re-quotes and places the order.`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Quote failed.");
@@ -273,8 +266,6 @@ export function CashoutConsole() {
         payout?: PayoutView;
         receipt?: UnifiedReceipt;
         transactionHash?: string;
-        simulated?: boolean;
-        fallbackReason?: string;
         receiptWarning?: string;
         error?: string;
         hint?: string;
@@ -300,18 +291,14 @@ export function CashoutConsole() {
                 localCurrency: payload.payout!.localCurrency,
                 corridor,
                 settledAt: new Date().toISOString(),
-                simulated: payload.simulated ?? false,
               },
             }
           : current,
       );
       setNotice(
-        payload.fallbackReason ??
-          (payload.simulated
-            ? `SIMULATED SANDBOX payout. No ${config.currency} moved.`
-            : payload.receiptWarning
-              ? `${config.currency} settled, but the unified proof needs attention: ${payload.receiptWarning}`
-              : `${config.currency} settled to the scanned wallet.`),
+        payload.receiptWarning
+          ? `${config.currency} settled, but the unified proof needs attention: ${payload.receiptWarning}`
+          : `${config.currency} settled to the scanned wallet.`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Cash-out failed.");
@@ -334,13 +321,10 @@ export function CashoutConsole() {
           </p>
         </div>
         <div className="max-w-xs rounded-2xl bg-card/80 p-4 text-xs leading-5 text-muted-foreground">
-          <p className="font-semibold text-foreground">
-            {isDemo ? "SIMULATED SANDBOX" : "Live testnet"}
-          </p>
+          <p className="font-semibold text-foreground">Live testnet</p>
           <p className="mt-1">
-            {isDemo
-              ? "Demo quotes use realistic corridor rates and are always labelled."
-              : `Use a real ${config.rail} payload. Live actions spend testnet USDC from the platform treasury and need the stage access code.`}
+            Use a real {config.rail} payload. Actions spend testnet USDC from the
+            platform treasury and need the stage access code.
           </p>
         </div>
       </div>
@@ -424,8 +408,16 @@ export function CashoutConsole() {
             <Card className="border-success/25 bg-success/5 p-6 sm:p-7">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="success">Released tranche</Badge>
-                <Badge tone={tranche.simulated ? "warning" : "success"}>
-                  {tranche.simulated ? "SIMULATED SANDBOX" : "MPC verified"}
+                <Badge
+                  tone={
+                    tranche.custodyStatus === "MPC_VERIFIED"
+                      ? "success"
+                      : "warning"
+                  }
+                >
+                  {tranche.custodyStatus === "MPC_VERIFIED"
+                    ? "MPC verified"
+                    : tranche.custodyStatus}
                 </Badge>
                 <Badge tone="info">
                   {corridorConfig(tranche.cashout?.corridor ?? corridor).flag}{" "}
@@ -458,7 +450,7 @@ export function CashoutConsole() {
                     Release tx <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                   </a>
                 ) : (
-                  <span>Release proof is simulated.</span>
+                  <span>Release proof unavailable.</span>
                 )}
               </div>
               {tranche.cashout ? (
@@ -490,22 +482,19 @@ export function CashoutConsole() {
             </p>
 
             <div className="mt-5 flex flex-wrap gap-2">
-              {isDemo || corridor === "PH" ? (
+              {config.sampleQr ? (
                 <Button
                   type="button"
                   size="sm"
                   variant="secondary"
                   onClick={() => {
-                    setQrString(config.demoQr);
+                    if (!config.sampleQr) return;
+                    setQrString(config.sampleQr);
                     clearQuoteDraft();
-                    setNotice(
-                      isDemo
-                        ? `Demo payload loaded for the ${config.rail} sandbox quote.`
-                        : "Loaded the sample QR Ph payload.",
-                    );
+                    setNotice("Loaded the sample QR Ph payload.");
                   }}
                 >
-                  {isDemo ? "Use demo payload" : "Use sample QR Ph payload"}
+                  Use sample QR Ph payload
                 </Button>
               ) : (
                 <span className="inline-flex items-center rounded-full bg-background/70 px-3 py-1.5 text-xs text-muted-foreground">
@@ -679,13 +668,8 @@ export function CashoutConsole() {
                   ? " This preview has expired; request a fresh quote before cashing out."
                   : " Cash-out re-quotes with Gaian and places the on-chain order; the quote is single-use."}
               </p>
-              <Badge
-                tone={quote.simulated ? "warning" : "success"}
-                className="mt-4"
-              >
-                {quote.simulated
-                  ? "SIMULATED SANDBOX"
-                  : "Gaian sandbox quote"}
+              <Badge tone="success" className="mt-4">
+                Gaian testnet quote
               </Badge>
             </Card>
           ) : null}
@@ -715,9 +699,7 @@ export function CashoutConsole() {
                   <Badge tone={statusTone(payout.statusLabel)}>
                     {payout.statusLabel}
                   </Badge>
-                  <Badge tone={payout.simulated ? "warning" : "success"}>
-                    {payout.simulated ? "SIMULATED SANDBOX" : "Live testnet settlement"}
-                  </Badge>
+                  <Badge tone="success">Live testnet settlement</Badge>
                   <Badge tone="info">
                     {corridorConfig(payout.corridor).flag}{" "}
                     {corridorConfig(payout.corridor).rail}
@@ -776,7 +758,7 @@ export function CashoutConsole() {
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <ShieldCheck className="h-4 w-4 text-success" aria-hidden="true" />
                   Order {shortAddress(payout.orderId, 6)} ·{" "}
-                  {payout.simulated ? "No money moved" : `Settled on ${config.rail}`}
+                  Settled on {config.rail}
                 </div>
               </div>
             ) : (
@@ -873,11 +855,8 @@ export function CashoutConsole() {
                 </p>
               ) : null}
 
-              <Badge
-                tone={receipt.simulated ? "warning" : "success"}
-                className="mt-4"
-              >
-                {receipt.simulated ? "SIMULATED SANDBOX" : "Live proof"}
+              <Badge tone="success" className="mt-4">
+                Live proof
               </Badge>
             </Card>
           ) : null}
@@ -899,8 +878,8 @@ export function CashoutConsole() {
               </p>
               <p className="flex gap-2.5">
                 <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
-                A simulated result is marked “SIMULATED SANDBOX” and never
-                presented as a live payout.
+                Failed quotes or orders return an explicit error and never
+                present a placeholder payout.
               </p>
             </div>
           </Card>

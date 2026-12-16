@@ -1,7 +1,5 @@
 import "server-only";
 
-import { createHash } from "node:crypto";
-
 import {
   Contract,
   Keypair,
@@ -138,7 +136,6 @@ export async function readReceipt(
       pick(raw, "recorded_at_ledger_ts", "recordedAtLedgerTs") ?? "0",
     ),
     payoutRail,
-    simulated: false,
     corridor,
     localCurrency: config.currency,
     txHash: receiptTx?.txHash,
@@ -157,28 +154,6 @@ export type RecordEscrowReceiptInput = {
   payoutRail?: string;
 };
 
-function simulatedReceipt(
-  input: RecordEscrowReceiptInput,
-): BridgeReceiptSummary {
-  const hash = createHash("sha256")
-    .update(`${input.escrowId}:${input.recipient}:${input.amountUsdc}`)
-    .digest("hex");
-
-  return {
-    receiptId: input.escrowId,
-    escrowId: input.escrowId,
-    txHash: `sim_${hash.slice(0, 56)}`,
-    explorerUrl: null,
-    eventTopic: "tulay_lck",
-    payoutRail: input.payoutRail ?? "QRPH",
-    simulated: true,
-    recordedAt: new Date().toISOString(),
-    ledger: 0,
-    oraclePrice: "100000000000000",
-    oracleDecimals: 14,
-  };
-}
-
 /**
  * Writes the immutable TulayBridge receipt for an escrow. Best-effort by
  * design: the Trustless Work escrow is the custody layer, so a receipt failure
@@ -192,7 +167,11 @@ export async function recordEscrowReceipt(
     !env.stellar.platformSecret ||
     !env.stellar.bridgeContractId
   ) {
-    return simulatedReceipt(input);
+    throw new AppError("TulayBridge receipt signer is not configured.", {
+      code: "RECEIPT_NOT_CONFIGURED",
+      status: 503,
+      hint: "Set STELLAR_PLATFORM_ADDRESS, STELLAR_PLATFORM_SECRET and TULAY_BRIDGE_CONTRACT_ID.",
+    });
   }
 
   // Idempotency: never try to record the same escrow twice.
@@ -206,7 +185,6 @@ export async function recordEscrowReceipt(
         explorerUrl: existing.explorerUrl ?? null,
         eventTopic: "tulay_lck",
         payoutRail: existing.payoutRail,
-        simulated: false,
         recordedAt: existing.recordedAt,
         oraclePrice: existing.oraclePrice,
         oracleDecimals: existing.oracleDecimals,
@@ -285,7 +263,6 @@ export async function recordEscrowReceipt(
       explorerUrl,
       eventTopic: "tulay_lck",
       payoutRail,
-      simulated: false,
       recordedAt: new Date().toISOString(),
       ledger: "ledger" in result ? result.ledger : undefined,
       oraclePrice: raw
@@ -299,7 +276,6 @@ export async function recordEscrowReceipt(
     rememberEscrowReceipt(input.escrowId, {
       txHash: sent.hash,
       explorerUrl,
-      simulated: false,
       recordedAt: summary.recordedAt,
     });
 

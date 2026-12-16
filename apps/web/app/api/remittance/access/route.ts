@@ -4,7 +4,6 @@ import {
   STAGE_ACCESS_COOKIE,
   isStageAccessConfigured,
   isStageAuthorized,
-  isStageGateActive,
   issueStageToken,
   stageSessionCookieOptions,
   verifyStageAccessCode,
@@ -14,7 +13,6 @@ export const dynamic = "force-dynamic";
 
 function accessState(request: NextRequest) {
   return {
-    required: isStageGateActive(),
     configured: isStageAccessConfigured(),
     authorized: isStageAuthorized(request),
   };
@@ -25,13 +23,6 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!isStageGateActive()) {
-    return NextResponse.json({
-      ok: true,
-      ...accessState(request),
-    });
-  }
-
   if (!isStageAccessConfigured()) {
     return NextResponse.json(
       {

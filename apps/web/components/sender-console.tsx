@@ -13,15 +13,14 @@ import {
   Plus,
   QrCode,
   Trash2,
-  Wallet,
 } from "lucide-react";
 
 import { Badge, Button, Card, Divider, Field, Input, Spinner, Stat } from "@/components/ui";
 import { FlowSteps } from "@/components/flow-steps";
-import { DEMO_RECIPIENT, DEMO_SENDER } from "@/lib/demo";
 import {
   CORRIDOR_CODES,
   CORRIDORS,
+  DEFAULT_RECIPIENT_ADDRESS,
   corridorConfig,
   formatDate,
   formatLocalCurrency,
@@ -33,18 +32,14 @@ import type { EscrowView, MilestoneInput, ReceiptView } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type WalletState = "disconnected" | "connecting" | "connected";
-type BiometricState = "idle" | "checking" | "ok";
-
-const isDemo = process.env.NEXT_PUBLIC_TULAY_DEMO !== "0";
 
 type EscrowPreset = {
   key: string;
   label: string;
   title: string;
   description: string;
-  milestones: MilestoneInput[];
   /** Small amounts that fit the funded testnet treasury for a live stage run. */
-  liveMilestones: MilestoneInput[];
+  milestones: MilestoneInput[];
 };
 
 const ESCROW_PRESETS: EscrowPreset[] = [
@@ -55,11 +50,6 @@ const ESCROW_PRESETS: EscrowPreset[] = [
     description:
       "Goal-protected family remittance: each tranche is released only when the milestone is real.",
     milestones: [
-      { description: "Family support — first tranche", amountUsdc: 150 },
-      { description: "Living costs and utilities", amountUsdc: 100 },
-      { description: "Education — final tranche", amountUsdc: 50 },
-    ],
-    liveMilestones: [
       { description: "Family support — first tranche", amountUsdc: 5 },
       { description: "Living costs and utilities", amountUsdc: 5 },
       { description: "Education — final tranche", amountUsdc: 5 },
@@ -72,11 +62,6 @@ const ESCROW_PRESETS: EscrowPreset[] = [
     description:
       "Borderless remote-work escrow: a client releases each deliverable to a contractor abroad.",
     milestones: [
-      { description: "Discovery and wireframes", amountUsdc: 200 },
-      { description: "Production design", amountUsdc: 150 },
-      { description: "Handoff and support", amountUsdc: 50 },
-    ],
-    liveMilestones: [
       { description: "Discovery and wireframes", amountUsdc: 5 },
       { description: "Production design", amountUsdc: 5 },
       { description: "Handoff and support", amountUsdc: 5 },
@@ -89,10 +74,6 @@ const ESCROW_PRESETS: EscrowPreset[] = [
     description:
       "Global QR merchant settlement: inventory, logistics and final delivery paid in tranches.",
     milestones: [
-      { description: "Inventory deposit", amountUsdc: 400 },
-      { description: "Logistics and delivery", amountUsdc: 300 },
-    ],
-    liveMilestones: [
       { description: "Inventory deposit", amountUsdc: 10 },
       { description: "Logistics and delivery", amountUsdc: 5 },
     ],
@@ -100,9 +81,7 @@ const ESCROW_PRESETS: EscrowPreset[] = [
 ];
 
 function presetMilestones(preset: EscrowPreset): MilestoneInput[] {
-  return (isDemo ? preset.milestones : preset.liveMilestones).map((milestone) => ({
-    ...milestone,
-  }));
+  return preset.milestones.map((milestone) => ({ ...milestone }));
 }
 
 function apiErrorMessage(
@@ -112,17 +91,13 @@ function apiErrorMessage(
   return [payload.error, payload.hint].filter(Boolean).join(" — ") || fallback;
 }
 
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 export function SenderConsole() {
   const [walletState, setWalletState] = useState<WalletState>("disconnected");
   const [sender, setSender] = useState("");
   const [walletError, setWalletError] = useState<string | null>(null);
 
   const [recipientName, setRecipientName] = useState("Maria Santos");
-  const [recipientAddress, setRecipientAddress] = useState(DEMO_RECIPIENT);
+  const [recipientAddress, setRecipientAddress] = useState(DEFAULT_RECIPIENT_ADDRESS);
   const [title, setTitle] = useState(ESCROW_PRESETS[0].title);
   const [description, setDescription] = useState(ESCROW_PRESETS[0].description);
   const [payoutCorridor, setPayoutCorridor] = useState<CorridorCode>("PH");
@@ -153,23 +128,13 @@ export function SenderConsole() {
   const [receiptLoading, setReceiptLoading] = useState(false);
   const [receiptError, setReceiptError] = useState<string | null>(null);
 
-  const [biometric, setBiometric] = useState<BiometricState>("idle");
-  const [biometricLabel, setBiometricLabel] = useState("Authorize with Face ID");
-
   const total = useMemo(
     () => milestones.reduce((sum, milestone) => sum + Number(milestone.amountUsdc || 0), 0),
     [milestones],
   );
 
-  async function connectWallet(mode: "create" | "connect" | "demo") {
+  async function connectWallet(mode: "create" | "connect") {
     setWalletError(null);
-
-    if (mode === "demo" || isDemo) {
-      setWalletState("connected");
-      setSender(DEMO_SENDER);
-      return;
-    }
-
     setWalletState("connecting");
 
     try {
@@ -185,24 +150,6 @@ export function SenderConsole() {
       setWalletError(
         error instanceof Error ? error.message : "Smart account connection failed.",
       );
-    }
-  }
-
-  async function runBiometric<T>(label: string, action: () => Promise<T>) {
-    // The Face ID ceremony is a labelled demo animation only. Live testnet
-    // actions submit through the platform relayer behind the stage access gate.
-    if (!isDemo) return action();
-
-    setBiometric("checking");
-    setBiometricLabel(label);
-    await sleep(isDemo ? 850 : 250);
-    setBiometric("ok");
-    try {
-      return await action();
-    } finally {
-      await sleep(500);
-      setBiometric("idle");
-      setBiometricLabel("Authorize with Face ID");
     }
   }
 
@@ -253,34 +200,32 @@ export function SenderConsole() {
     setCustodyStatus(null);
 
     try {
-      await runBiometric("Locking the escrow with Face ID…", async () => {
-        const response = await fetch("/api/remittance/create-escrow", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            engagementId: `tulay-${Date.now()}`,
-            title,
-            description,
-            senderContractId: sender,
-            recipientAddress,
-            corridor: payoutCorridor,
-            milestones,
-          }),
-        });
-
-        const payload = (await response.json()) as {
-          ok?: boolean;
-          escrow?: EscrowView;
-          error?: string;
-          hint?: string;
-        };
-
-        if (!response.ok || !payload.escrow) {
-          throw new Error(apiErrorMessage(payload, "Escrow creation failed."));
-        }
-
-        setEscrow(payload.escrow);
+      const response = await fetch("/api/remittance/create-escrow", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          engagementId: `tulay-${Date.now()}`,
+          title,
+          description,
+          senderContractId: sender,
+          recipientAddress,
+          corridor: payoutCorridor,
+          milestones,
+        }),
       });
+
+      const payload = (await response.json()) as {
+        ok?: boolean;
+        escrow?: EscrowView;
+        error?: string;
+        hint?: string;
+      };
+
+      if (!response.ok || !payload.escrow) {
+        throw new Error(apiErrorMessage(payload, "Escrow creation failed."));
+      }
+
+      setEscrow(payload.escrow);
     } catch (error) {
       setEscrowError(
         error instanceof Error ? error.message : "Escrow creation failed.",
@@ -303,64 +248,56 @@ export function SenderConsole() {
     setCustodyStatus(null);
 
     try {
-      await runBiometric(
-        `Releasing tranche ${index + 1} with Face ID…`,
-        async () => {
-          const response = await fetch("/api/remittance/release", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contractId: escrow.contractId,
-              escrowId: escrow.engagementId,
-              milestoneIndex: index,
-              amountUsdc: escrow.milestones[index]?.amountUsdc ?? 0,
-              releaseSigner: escrow.approver,
-            }),
-          });
+      const response = await fetch("/api/remittance/release", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contractId: escrow.contractId,
+          escrowId: escrow.engagementId,
+          milestoneIndex: index,
+          amountUsdc: escrow.milestones[index]?.amountUsdc ?? 0,
+          releaseSigner: escrow.approver,
+        }),
+      });
 
-          const payload = (await response.json()) as {
-            ok?: boolean;
-            error?: string;
-            hint?: string;
-            requiresSignature?: boolean;
-            unsignedXdr?: string;
-            simulated?: boolean;
-            txHash?: string;
-            explorerUrl?: string;
-            fystackSettlementId?: string;
-            custodyStatus?: string;
-            treasuryUsdc?: number;
-          };
+      const payload = (await response.json()) as {
+        ok?: boolean;
+        error?: string;
+        hint?: string;
+        requiresSignature?: boolean;
+        unsignedXdr?: string;
+        txHash?: string;
+        explorerUrl?: string;
+        fystackSettlementId?: string;
+        custodyStatus?: string;
+        treasuryUsdc?: number;
+      };
 
-          if (!response.ok || !payload.ok) {
-            throw new Error(apiErrorMessage(payload, "Release failed."));
-          }
+      if (!response.ok || !payload.ok) {
+        throw new Error(apiErrorMessage(payload, "Release failed."));
+      }
 
-          if (payload.requiresSignature) {
-            setReleaseNotice(
-              "Trustless Work built the release XDR for the platform G... signer. Submit it through the send-transaction endpoint; the Face ID gate is the approval step.",
-            );
-            return;
-          }
+      if (payload.requiresSignature) {
+        setReleaseNotice(
+          "Trustless Work built the release XDR for the platform G... signer. Submit it through the send-transaction endpoint; the stage access gate is the approval step.",
+        );
+        return;
+      }
 
-          setReleased((current) =>
-            current.includes(index) ? current : [...current, index],
-          );
-          setReleaseLink(
-            `/cashout?escrowId=${encodeURIComponent(escrow.engagementId)}&milestone=${index}`,
-          );
-          setReleaseTxHash(payload.txHash ?? null);
-          setReleaseExplorerUrl(payload.explorerUrl ?? null);
-          setFystackSettlementId(payload.fystackSettlementId ?? null);
-          setCustodyStatus(payload.custodyStatus ?? null);
-          setReleaseNotice(
-            payload.simulated
-              ? "SIMULATED SANDBOX release complete. Custody and the receipt below are demo data."
-              : `Release submitted. Fystack custody: ${payload.custodyStatus ?? "pending"}. Fetching the on-chain receipt…`,
-          );
-          await loadReceipt(escrow.engagementId, escrow.totalUsdc);
-        },
+      setReleased((current) =>
+        current.includes(index) ? current : [...current, index],
       );
+      setReleaseLink(
+        `/cashout?escrowId=${encodeURIComponent(escrow.engagementId)}&milestone=${index}`,
+      );
+      setReleaseTxHash(payload.txHash ?? null);
+      setReleaseExplorerUrl(payload.explorerUrl ?? null);
+      setFystackSettlementId(payload.fystackSettlementId ?? null);
+      setCustodyStatus(payload.custodyStatus ?? null);
+      setReleaseNotice(
+        `Release submitted. Fystack custody: ${payload.custodyStatus ?? "pending"}. Fetching the on-chain receipt…`,
+      );
+      await loadReceipt(escrow.engagementId);
     } catch (error) {
       setReleaseError(
         error instanceof Error ? error.message : "Milestone release failed.",
@@ -370,13 +307,13 @@ export function SenderConsole() {
     }
   }
 
-  async function loadReceipt(escrowId: string, amountUsdc = 300) {
+  async function loadReceipt(escrowId: string) {
     setReceiptLoading(true);
     setReceiptError(null);
 
     try {
       const response = await fetch(
-        `/api/remittance/receipt?escrowId=${encodeURIComponent(escrowId)}&amountUsdc=${amountUsdc}`,
+        `/api/remittance/receipt?escrowId=${encodeURIComponent(escrowId)}`,
       );
       const payload = (await response.json()) as {
         ok?: boolean;
@@ -405,9 +342,7 @@ export function SenderConsole() {
       <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
         <div>
           <h1 className="max-w-2xl font-serif text-3xl leading-tight tracking-[-0.03em] sm:text-4xl lg:text-5xl">
-            {isDemo
-              ? "Lock a cross-border payment with Face ID."
-              : "Lock a cross-border payment from your smart account."}
+            Lock a cross-border payment from your smart account.
           </h1>
           <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
             Split a family remittance, remote-work grant, or merchant payment
@@ -416,13 +351,10 @@ export function SenderConsole() {
           </p>
         </div>
         <div className="max-w-xs rounded-2xl bg-card/80 p-4 text-xs leading-5 text-muted-foreground">
-          <p className="font-semibold text-foreground">
-            {isDemo ? "Demo wallet" : "Live testnet"}
-          </p>
+          <p className="font-semibold text-foreground">Live testnet</p>
           <p className="mt-1">
-            {isDemo
-              ? "Simulated Face ID and fixtures. No funds move."
-              : "Passkey smart account + platform relayer. Small testnet USDC amounts; live actions need the stage access code."}
+            Passkey smart account + platform relayer. Small testnet USDC
+            amounts; actions need the stage access code.
           </p>
         </div>
       </div>
@@ -459,12 +391,11 @@ export function SenderConsole() {
             <div className="grid gap-5 lg:grid-cols-[1fr_1.1fr] lg:items-center">
               <div>
                 <h2 className="font-serif text-xl sm:text-2xl">
-                  {isDemo ? "Face ID, not a seed phrase" : "Passkey smart account, no seed phrase"}
+                  Passkey smart account, no seed phrase
                 </h2>
                 <p className="mt-2 max-w-[65ch] text-sm leading-6 text-muted-foreground">
-                  {isDemo
-                    ? "Use the demo wallet to preview the full sender flow."
-                    : "Create a smart account or reconnect an existing one. Your passkey stays in this browser."}
+                  Create a smart account or reconnect an existing one. Your
+                  passkey stays in this browser.
                 </p>
               </div>
 
@@ -494,42 +425,27 @@ export function SenderConsole() {
                       No wallet connected
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {isDemo
-                        ? "Use the demo wallet to run the full flow."
-                        : "Create a new smart account or reconnect an existing one."}
+                      Create a new smart account or reconnect an existing one.
                     </p>
                   </div>
-                  <div className="flex gap-2">
-                    {isDemo ? (
-                      <Button
-                        size="sm"
-                        onClick={() => connectWallet("demo")}
-                        disabled={walletState === "connecting"}
-                      >
-                        <Wallet className="h-4 w-4" />
-                        Use demo wallet
-                      </Button>
-                    ) : (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => connectWallet("connect")}
-                          disabled={walletState === "connecting"}
-                        >
-                          {walletState === "connecting" ? <Spinner /> : null}
-                          Reconnect
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => connectWallet("create")}
-                          disabled={walletState === "connecting"}
-                        >
-                          <Fingerprint className="h-4 w-4" />
-                          Create smart account
-                        </Button>
-                      </>
-                    )}
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => connectWallet("connect")}
+                      disabled={walletState === "connecting"}
+                    >
+                      {walletState === "connecting" ? <Spinner /> : null}
+                      Reconnect
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => connectWallet("create")}
+                      disabled={walletState === "connecting"}
+                    >
+                      <Fingerprint className="h-4 w-4" aria-hidden="true" />
+                      Create smart account
+                    </Button>
                   </div>
                 </div>
               )}
@@ -569,14 +485,12 @@ export function SenderConsole() {
                 </Button>
               ))}
             </div>
-            {!isDemo ? (
-              <p className="mt-3 max-w-[64ch] rounded-xl bg-info/10 p-3 text-xs leading-5 text-info">
-                Live testnet presets total 15 USDC so the platform treasury can
-                fund the escrow and cover the Gaian cash-out. The platform G...
-                relayer signs the escrow and receipt; this browser is authorized
-                by the stage access code.
-              </p>
-            ) : null}
+            <p className="mt-3 max-w-[64ch] rounded-xl bg-info/10 p-3 text-xs leading-5 text-info">
+              Live testnet presets total 15 USDC so the platform treasury can
+              fund the escrow and cover the Gaian cash-out. The platform G...
+              relayer signs the escrow and receipt; this browser is authorized
+              by the stage access code.
+            </p>
 
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <Field label="Recipient name">
@@ -640,7 +554,7 @@ export function SenderConsole() {
                       ...current,
                       {
                         description: "New milestone",
-                        amountUsdc: isDemo ? 25 : 5,
+                        amountUsdc: 5,
                       },
                     ])
                   }
@@ -762,9 +676,7 @@ export function SenderConsole() {
             {escrow ? (
               <div className="mt-5 space-y-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={escrow.simulated ? "warning" : "success"}>
-                    {escrow.simulated ? "Simulated" : "Live"}
-                  </Badge>
+                  <Badge tone="success">Live testnet</Badge>
                   <Badge tone={escrow.status === "funded" ? "success" : "info"}>
                     {escrow.status.replaceAll("_", " ")}
                   </Badge>
@@ -788,9 +700,9 @@ export function SenderConsole() {
                   <span className="font-mono text-foreground">
                     {shortAddress(escrow.approver)}
                   </span>{" "}
-                  · {isDemo
-                    ? "simulated G... release signer. Trustless Work V2 does not accept a C... approver."
-                    : "G... platform relayer. Trustless Work V2 does not accept a C... approver; live requests are protected by the stage access code."}
+                  · G... platform relayer. Trustless Work V2 does not accept a
+                  C... approver; live requests are protected by the stage access
+                  code.
                 </p>
 
                 {escrow.bridgeReceipt ? (
@@ -799,15 +711,7 @@ export function SenderConsole() {
                       <p className="text-xs font-semibold text-foreground">
                         TulayBridge receipt
                       </p>
-                      <Badge
-                        tone={
-                          escrow.bridgeReceipt.simulated ? "warning" : "success"
-                        }
-                      >
-                        {escrow.bridgeReceipt.simulated
-                          ? "SIMULATED SANDBOX"
-                          : "On-chain"}
-                      </Badge>
+                      <Badge tone="success">On-chain</Badge>
                     </div>
                     <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
                       {escrow.bridgeReceipt.eventTopic} ·{" "}
@@ -825,9 +729,7 @@ export function SenderConsole() {
                         </a>
                       ) : (
                         <span className="text-muted-foreground">
-                          {escrow.bridgeReceipt.simulated
-                            ? "Deterministic sandbox receipt · no explorer link"
-                            : "On-chain receipt · explorer link unavailable after restart"}
+                          On-chain receipt · explorer link unavailable after restart
                         </span>
                       )}
                       <span className="font-mono text-muted-foreground">
@@ -943,9 +845,8 @@ export function SenderConsole() {
                 </p>
                 <p className="mx-auto mt-1 max-w-[52ch] text-xs leading-5 text-muted-foreground">
                   Connect the wallet, define the tranches, then lock the total.
-                  {isDemo
-                    ? " The simulated Face ID gate authorizes the demo receipt and escrow release."
-                    : " The platform G... relayer submits the Trustless Work escrow and TulayBridge receipt behind the stage access gate."}
+                  The platform G... relayer submits the Trustless Work escrow and
+                  TulayBridge receipt behind the stage access gate.
                 </p>
               </div>
             )}
@@ -967,9 +868,7 @@ export function SenderConsole() {
             ) : receipt ? (
               <div className="mt-5 space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={receipt.simulated ? "warning" : "success"}>
-                    {receipt.simulated ? "Simulated" : "On-chain"}
-                  </Badge>
+                  <Badge tone="success">On-chain</Badge>
                   <span className="font-mono text-xs text-muted-foreground">
                     {receipt.payoutRail}
                   </span>
@@ -1027,47 +926,11 @@ export function SenderConsole() {
             </p>
             <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
               <QrCode className="h-4 w-4 text-accent" aria-hidden="true" />
-              {isDemo ? "Demo QR" : "Sample QR payload"} is prefilled on the next page
+              Sample QR payload is prefilled on the next page
             </div>
           </Card>
         </div>
       </div>
-
-      {biometric !== "idle" ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#102a2a]/45 p-5">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="biometric-title"
-            aria-live="polite"
-            className="w-full max-w-sm rounded-[2rem] border border-border bg-card p-8 text-center shadow-2xl"
-          >
-            <div
-              className={cn(
-                "mx-auto flex h-20 w-20 items-center justify-center rounded-full border-4",
-                biometric === "checking"
-                  ? "border-primary/20 border-t-primary"
-                  : "border-success/30 bg-success/10",
-              )}
-            >
-              {biometric === "checking" ? (
-                <Fingerprint className="h-9 w-9 animate-pulse text-primary" aria-hidden="true" />
-              ) : (
-                <CheckCircle2 className="h-9 w-9 text-success" aria-hidden="true" />
-              )}
-            </div>
-            <p id="biometric-title" className="mt-5 font-serif text-2xl">
-              {biometric === "checking" ? "Checking Face ID" : "Authorized"}
-            </p>
-            <p className="mt-2 text-sm text-muted-foreground">{biometricLabel}</p>
-            {isDemo ? (
-              <Badge tone="warning" className="mt-4">
-                Simulated biometric
-              </Badge>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

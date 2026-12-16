@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Menu } from "lucide-react";
 
 import { Wordmark } from "@/components/brand";
+import { MobileNav } from "@/components/mobile-nav";
 import { StageAccessGate } from "@/components/stage-access-gate";
 import { Badge } from "@/components/ui";
 
@@ -11,19 +11,11 @@ const NAV_LINKS = [
   { href: "/status", label: "Status" },
 ];
 
-const MOBILE_LINKS = [
-  ...NAV_LINKS,
-  { href: "/send", label: "Send a remittance" },
-  { href: "/cashout", label: "Cash out a QR" },
-];
-
-export function DemoBadge() {
-  const isDemo = process.env.NEXT_PUBLIC_TULAY_DEMO !== "0";
-
+export function LiveBadge() {
   return (
-    <Badge tone={isDemo ? "warning" : "success"}>
+    <Badge tone="success">
       <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
-      {isDemo ? "Demo mode" : "Live mode"}
+      Live testnet
     </Badge>
   );
 }
@@ -48,41 +40,16 @@ export function SiteHeader() {
 
         <div className="flex items-center gap-2 sm:gap-3">
           <span className="hidden lg:inline-flex">
-            <DemoBadge />
+            <LiveBadge />
           </span>
           <StageAccessGate />
           <Link
             href="/send"
             className="hidden h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 sm:inline-flex"
           >
-            Open demo
+            Open app
           </Link>
-
-          <details className="group relative md:hidden">
-            <summary
-              aria-label="Open navigation menu"
-              className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted/70 [&::-webkit-details-marker]:hidden"
-            >
-              <Menu className="h-5 w-5" aria-hidden="true" />
-            </summary>
-            <nav
-              aria-label="Mobile navigation"
-              className="absolute right-0 top-14 z-50 w-64 rounded-2xl border border-border bg-card p-2 text-card-foreground shadow-xl"
-            >
-              <div className="px-3 pb-2 pt-1.5">
-                <DemoBadge />
-              </div>
-              {MOBILE_LINKS.map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className="flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/70"
-                >
-                  {link.label}
-                </Link>
-              ))}
-            </nav>
-          </details>
+          <MobileNav badge={<LiveBadge />} />
         </div>
       </div>
     </header>
@@ -101,8 +68,8 @@ export function SiteFooter() {
             VietQR, PromptPay and Pix are ready.
           </p>
           <p className="max-w-sm text-xs leading-5 text-muted-foreground">
-            Any simulated result is labeled. Demo Day never presents a
-            simulation as a real payout.
+            Runs on Stellar testnet with testnet USDC. No real funds move;
+            failed actions return errors, never placeholder payouts.
           </p>
         </div>
 

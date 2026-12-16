@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { SenderConsole } from "@/components/sender-console";
 
 export const metadata: Metadata = {
-  title: "Sender demo",
+  title: "Sender",
   description:
     "Create an OpenZeppelin smart account, lock USDC in a Trustless Work milestone escrow, and release a tranche with Face ID.",
 };

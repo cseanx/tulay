@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { demoPayout } from "@/lib/demo";
-import { env } from "@/lib/env";
 import { toAppError } from "@/lib/errors";
-import { isGaianRouteReady, settleQr, toPayoutView } from "@/lib/gaian";
+import { settleQr, toPayoutView } from "@/lib/gaian";
 import { buildUnifiedReceipt } from "@/lib/receipts";
 import { settleQrSchema } from "@/lib/schemas";
 import {
@@ -116,70 +114,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  function trancheCovered(settlementUsdc: number): boolean {
-    if (!tranche || tranche.amountUsdc <= 0) return true;
-    // Gaian adds a protocol + minimum fee on top of the delivered value.
-    // Allow a small absolute and relative buffer so the tranche pays for the
-    // cash-out it unlocked without opening an unbounded spend.
-    const maxSettlement = tranche.amountUsdc * 1.02 + 0.25;
-    return settlementUsdc <= maxSettlement;
-  }
-
-  function trancheExceeded() {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: "The cash-out exceeds the released tranche.",
-        code: "TRANCH_EXCEEDED",
-        hint: `This tranche unlocked ${tranche?.amountUsdc.toFixed(2)} USDC (plus Gaian fees). Lower the local amount or release another milestone.`,
-      },
-      { status: 409 },
-    );
-  }
-
   try {
-    if (env.demoMode || !isGaianRouteReady()) {
-      const payout = demoPayout(amountLocal, country);
-      const settlementUsdc = Number(payout.settlementAmount);
-
-      if (!trancheCovered(settlementUsdc)) return trancheExceeded();
-
-      const receipt = await buildUnifiedReceipt({
-        escrowId,
-        milestoneIndex,
-        corridor: country,
-        orderId: payout.orderId,
-        localAmount: payout.localAmount,
-        localCurrency: payout.localCurrency,
-        fxRate: payout.fxRate,
-        settlementUsdc,
-        gaianTxHash: null,
-        simulated: true,
-      });
-
-      if (tranche) {
-        markTrancheCashedOut(escrowId!, milestoneIndex!, {
-          orderId: payout.orderId,
-          txHash: null,
-          localAmount: payout.localAmount,
-          localCurrency: payout.localCurrency,
-          corridor: country,
-          settledAt: new Date().toISOString(),
-          simulated: true,
-        });
-        reservationHeld = false;
-      }
-
-      return NextResponse.json({
-        ok: true,
-        simulated: true,
-        fallbackReason:
-          "SIMULATED SANDBOX: Gaian keys or the funded Stellar payer are not configured. No local currency or USDC moved.",
-        payout,
-        receipt,
-      });
-    }
-
     const maxSettlementUsdc =
       tranche && tranche.amountUsdc > 0
         ? tranche.amountUsdc * 1.02 + 0.25
@@ -221,7 +156,6 @@ export async function POST(request: NextRequest) {
         fxRate: payout.fxRate,
         settlementUsdc,
         gaianTxHash: result.transactionHash,
-        simulated: false,
       });
     } catch (receiptError) {
       receiptWarning =
@@ -242,14 +176,12 @@ export async function POST(request: NextRequest) {
         localCurrency: payout.localCurrency,
         corridor: country,
         settledAt: new Date().toISOString(),
-        simulated: false,
       });
       reservationHeld = false;
     }
 
     return NextResponse.json({
       ok: true,
-      simulated: false,
       payout,
       receipt,
       receiptWarning: receiptWarning ?? undefined,

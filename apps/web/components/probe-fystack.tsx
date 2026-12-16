@@ -17,7 +17,6 @@ type ProbeAsset = {
 
 type ProbeResult = {
   supported: boolean;
-  simulated: boolean;
   walletId: string;
   assets: ProbeAsset[];
   evidence: string;
@@ -105,7 +104,6 @@ export function ProbeFystack() {
               )}
               {result.supported ? "Stellar asset found" : "No Stellar asset found"}
             </Badge>
-            {result.simulated ? <Badge tone="warning">Simulated probe</Badge> : null}
             <span className="break-all font-mono text-xs text-muted-foreground">
               {result.walletId}
             </span>

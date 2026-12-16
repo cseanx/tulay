@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { demoQuote } from "@/lib/demo";
-import { env } from "@/lib/env";
 import { isGaianRouteReady, quoteCashout, toQuoteView } from "@/lib/gaian";
-import { toAppError } from "@/lib/errors";
+import { AppError, toAppError } from "@/lib/errors";
 import { quoteSchema } from "@/lib/schemas";
 import { stageAccessBlockResponse } from "@/lib/stage-access";
 
@@ -32,13 +30,11 @@ export async function POST(request: NextRequest) {
   const amountLocal = parsed.data.amountLocal ?? parsed.data.amountPhp ?? 0;
 
   try {
-    if (env.demoMode || !isGaianRouteReady()) {
-      return NextResponse.json({
-        ok: true,
-        simulated: true,
-        fallbackReason:
-          "SIMULATED SANDBOX: Gaian keys or the funded Stellar payer are not configured.",
-        quote: demoQuote(amountLocal, country),
+    if (!isGaianRouteReady()) {
+      throw new AppError("Gaian or the funded Stellar payer is not configured.", {
+        code: "GAIAN_NOT_CONFIGURED",
+        status: 503,
+        hint: "Set GAIAN_API_KEY, GAIAN_API_SECRET, GAIAN_USER_ID, STELLAR_PLATFORM_ADDRESS and STELLAR_PLATFORM_SECRET on the host.",
       });
     }
 
@@ -46,7 +42,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      simulated: false,
       quote: toQuoteView(quote, country),
     });
   } catch (error) {

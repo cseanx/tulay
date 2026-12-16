@@ -1,7 +1,5 @@
 import "server-only";
 
-import { demoReceipt } from "./demo";
-import { env } from "./env";
 import {
   DEFAULT_CORRIDOR,
   type CorridorCode,
@@ -20,15 +18,10 @@ import type { ReceiptView, UnifiedReceipt } from "./types";
 
 export async function loadReceiptForEscrow(input: {
   escrowId: string;
-  amountUsdc: number;
   corridor?: CorridorCode;
 }): Promise<ReceiptView | null> {
-  if (env.demoMode || !isReceiptReaderConfigured()) {
-    return demoReceipt(
-      input.escrowId,
-      input.amountUsdc,
-      input.corridor ?? DEFAULT_CORRIDOR,
-    );
+  if (!isReceiptReaderConfigured()) {
+    return null;
   }
 
   return readReceipt(input.escrowId);
@@ -44,7 +37,6 @@ export async function buildUnifiedReceipt(input: {
   fxRate: string;
   settlementUsdc: number;
   gaianTxHash?: string | null;
-  simulated: boolean;
 }): Promise<UnifiedReceipt> {
   const corridor = input.corridor ?? DEFAULT_CORRIDOR;
   const tranche =
@@ -57,7 +49,6 @@ export async function buildUnifiedReceipt(input: {
   if (input.escrowId) {
     onChain = await loadReceiptForEscrow({
       escrowId: input.escrowId,
-      amountUsdc: input.settlementUsdc,
       corridor,
     }).catch(() => null);
   }
@@ -81,14 +72,13 @@ export async function buildUnifiedReceipt(input: {
       ? {
           txHash: tranche.txHash,
           explorerUrl: tranche.explorerUrl,
-          simulated: tranche.simulated,
         }
       : null,
     fystackSettlementId:
       tranche?.fystackSettlementId ?? onChain?.fystackSettlementId ?? null,
     custodyStatus:
       tranche?.custodyStatus ??
-      (input.simulated ? "SIMULATED SANDBOX" : "UNLINKED"),
+      (onChain?.fystackSettlementId ? "LINKED" : "UNLINKED"),
     gaian: {
       orderId: input.orderId,
       txHash: input.gaianTxHash ?? null,
@@ -96,7 +86,6 @@ export async function buildUnifiedReceipt(input: {
       localCurrency: input.localCurrency,
       fxRate: input.fxRate,
       corridor,
-      simulated: input.simulated,
     },
     stellarExpertUrl:
       onChain?.explorerUrl ??
@@ -104,7 +93,6 @@ export async function buildUnifiedReceipt(input: {
       gaianExplorer,
     oracleSource: "Reflector SEP-40",
     generatedAt: new Date().toISOString(),
-    simulated: input.simulated || Boolean(onChain?.simulated),
   };
 }
 

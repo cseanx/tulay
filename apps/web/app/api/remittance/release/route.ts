@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { demoRelease } from "@/lib/demo";
 import { env } from "@/lib/env";
 import { toAppError } from "@/lib/errors";
 import {
@@ -94,7 +93,6 @@ export async function POST(request: NextRequest) {
   if (existing) {
     return NextResponse.json({
       ok: true,
-      simulated: existing.simulated,
       released: true,
       alreadyReleased: true,
       txHash: existing.txHash ?? undefined,
@@ -123,38 +121,22 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    if (env.demoMode || !isTrustlessWorkConfigured()) {
-      const release = demoRelease({ escrowId, milestoneIndex, amountUsdc });
-      const tranche = recordReleasedTranche({
-        escrowId,
-        contractId: parsed.data.contractId,
-        milestoneIndex,
-        amountUsdc,
-        releasedAt: release.releasedAt,
-        txHash: release.txHash,
-        explorerUrl: null,
-        simulated: true,
-        fystackSettlementId: release.fystackSettlementId,
-        custodyStatus: release.custodyStatus,
-        treasuryUsdc: release.treasuryUsdc,
-      });
-
-      return NextResponse.json({
-        ok: true,
-        ...release,
-        escrowId,
-        milestoneIndex,
-        amountUsdc,
-        tranche,
-        fallbackReason:
-          "SIMULATED SANDBOX: Trustless Work or the platform signer is not configured; release and custody are demo records.",
-      });
+    if (!isTrustlessWorkConfigured() || !env.stellar.platformSecret) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Trustless Work or the platform signer is not configured.",
+          code: "TRUSTLESS_WORK_NOT_CONFIGURED",
+          hint: "Set TRUSTLESS_WORK_API_KEY, STELLAR_PLATFORM_ADDRESS and STELLAR_PLATFORM_SECRET on the host.",
+        },
+        { status: 503 },
+      );
     }
 
     const release = await releaseMilestone({
       contractId: parsed.data.contractId,
       // Trustless Work V2 only accepts G... release signers. The platform G...
-      // relayer submits the release; the live route is protected by the stage
+      // relayer submits the release; the route is protected by the stage
       // access gate.
       releaseSigner: env.stellar.platformAddress,
       milestoneIndexes: [milestoneIndex],
@@ -163,7 +145,6 @@ export async function POST(request: NextRequest) {
     if (!release.txHash) {
       return NextResponse.json({
         ok: true,
-        simulated: false,
         requiresSignature: true,
         unsignedXdr: release.unsignedXdr,
         escrowId,
@@ -198,7 +179,6 @@ export async function POST(request: NextRequest) {
         treasuryUsdc: null,
         walletId: env.fystack.walletId || null,
         walletAddress: null,
-        simulated: false,
         checkedAt: new Date().toISOString(),
       };
       console.error("Fystack custody check failed:", custodyError);
@@ -213,7 +193,6 @@ export async function POST(request: NextRequest) {
       releasedAt: new Date().toISOString(),
       txHash: release.txHash,
       explorerUrl,
-      simulated: false,
       fystackSettlementId: custody.fystackSettlementId,
       custodyStatus: custody.custodyStatus,
       treasuryUsdc: custody.treasuryUsdc,
@@ -221,7 +200,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      simulated: false,
       released: true,
       txHash: release.txHash,
       explorerUrl,

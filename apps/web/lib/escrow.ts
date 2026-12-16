@@ -31,7 +31,7 @@ function client(): TrustlessWorkClient {
     throw new AppError("Trustless Work is not configured.", {
       code: "TRUSTLESS_WORK_NOT_CONFIGURED",
       status: 503,
-      hint: "Set TRUSTLESS_WORK_API_KEY and STELLAR_PLATFORM_ADDRESS/SECRET, or keep TULAY_DEMO=1.",
+      hint: "Set TRUSTLESS_WORK_API_KEY, STELLAR_PLATFORM_ADDRESS and STELLAR_PLATFORM_SECRET.",
     });
   }
 
@@ -183,7 +183,6 @@ export async function createEscrow(
       })),
       status,
       createdAt: new Date().toISOString(),
-      simulated: false,
       corridor: input.corridor ?? "PH",
       unsignedXdr: status === "awaiting_signature" ? deployment.unsignedXdr : undefined,
       deployTxHash,
