@@ -26,6 +26,9 @@ apps/web/.env.*.local
 .data
 apps/web/.data
 
+# Local launcher
+/run.bat
+
 # Tooling / local artifacts
 .openchamber
 .opencode/commands/impeccable.md
