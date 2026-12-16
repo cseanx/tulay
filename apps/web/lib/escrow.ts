@@ -218,6 +218,42 @@ export async function getEscrow(contractId: string) {
   return client().rest.getEscrow(contractId);
 }
 
+type EscrowMilestoneRead = {
+  amount?: number | string;
+  released?: boolean;
+  approvals?: {
+    target?: number;
+    approvalCount?: number;
+  };
+};
+
+/**
+ * Trustless Work V2 exposes milestones under `escrow.snapshot.milestones`; the
+ * flat `escrow.milestones` shape is kept as a fallback for older responses.
+ */
+export function readEscrowMilestones(response: unknown): EscrowMilestoneRead[] {
+  const escrow = (
+    response as {
+      escrow?: {
+        snapshot?: { milestones?: EscrowMilestoneRead[] };
+        milestones?: EscrowMilestoneRead[];
+      };
+    } | null
+  )?.escrow;
+
+  const milestones = escrow?.snapshot?.milestones ?? escrow?.milestones;
+  return Array.isArray(milestones) ? milestones : [];
+}
+
+function isMilestoneApproved(milestone: EscrowMilestoneRead | undefined): boolean {
+  if (!milestone) return false;
+  if (milestone.released) return true;
+
+  const target = Number(milestone.approvals?.target ?? 1);
+  const approved = Number(milestone.approvals?.approvalCount ?? 0);
+  return approved >= target;
+}
+
 export async function buildReleaseTransaction(input: {
   contractId: string;
   releaseSigner: string;
@@ -240,16 +276,49 @@ export async function buildReleaseTransaction(input: {
 }
 
 /**
- * Builds the Trustless Work release and, when the platform signer is present,
- * submits it in the same request. The passkey gates the call from the sender
- * console; the platform G... remains the V2-compatible release signer.
+ * Approves (when the milestone has no approval yet) and releases the requested
+ * milestones, signing and submitting both transactions when the platform signer
+ * is present. V2 multi-release escrows require an approver before a release.
  */
 export async function releaseMilestone(input: {
   contractId: string;
   releaseSigner: string;
   milestoneIndexes: number[];
-}): Promise<{ txHash?: string; unsignedXdr?: string }> {
+}): Promise<{ txHash?: string; approvalTxHash?: string; unsignedXdr?: string }> {
   const tw = client();
+
+  let alreadyApproved = false;
+  try {
+    const current = await tw.rest.getEscrow(input.contractId);
+    const milestones = readEscrowMilestones(current);
+    alreadyApproved =
+      milestones.length > 0 &&
+      input.milestoneIndexes.every((index) =>
+        isMilestoneApproved(milestones[index]),
+      );
+  } catch {
+    // If the read-model is unavailable, let Trustless Work validate the approval step.
+    alreadyApproved = false;
+  }
+
+  let approvalTxHash: string | undefined;
+  if (!alreadyApproved) {
+    const approval = await tw.rest.approveMilestones(
+      {
+        contractId: input.contractId,
+        approver: input.releaseSigner,
+        milestoneIndexes: input.milestoneIndexes,
+      },
+      "multi-release",
+    );
+
+    if (env.stellar.platformSecret && approval.unsignedXdr) {
+      approvalTxHash = await signAndSubmit(tw, approval.unsignedXdr);
+    } else if (!env.stellar.platformSecret) {
+      return { unsignedXdr: approval.unsignedXdr };
+    }
+  }
+
   const response = await tw.rest.releaseMilestones({
     contractId: input.contractId,
     releaseSigner: input.releaseSigner,
@@ -258,10 +327,10 @@ export async function releaseMilestone(input: {
 
   if (env.stellar.platformSecret && response.unsignedXdr) {
     const txHash = await signAndSubmit(tw, response.unsignedXdr);
-    return { txHash };
+    return { txHash, approvalTxHash };
   }
 
-  return { unsignedXdr: response.unsignedXdr };
+  return { unsignedXdr: response.unsignedXdr, approvalTxHash };
 }
 
 export async function submitSignedXdr(signedXdr: string) {

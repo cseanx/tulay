@@ -6,6 +6,7 @@ import { toAppError } from "@/lib/errors";
 import {
   getEscrow,
   isTrustlessWorkConfigured,
+  readEscrowMilestones,
   releaseMilestone,
 } from "@/lib/escrow";
 import {
@@ -32,14 +33,8 @@ async function resolveMilestoneAmount(
   fallback: number,
 ): Promise<number> {
   try {
-    const response = (await getEscrow(contractId)) as {
-      escrow?: {
-        milestones?: Array<{ amount?: number | string }>;
-      };
-    };
-    const amount = Number(
-      response.escrow?.milestones?.[milestoneIndex]?.amount,
-    );
+    const milestones = readEscrowMilestones(await getEscrow(contractId));
+    const amount = Number(milestones[milestoneIndex]?.amount);
     return Number.isFinite(amount) && amount > 0 ? amount : fallback;
   } catch {
     return fallback;
