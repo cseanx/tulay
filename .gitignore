@@ -37,3 +37,9 @@ apps/web/.data
 *.log
 *.pem
 .neon
+
+# Misc
+.impeccable
+.opencode
+.PRODUCT.md
+.AGENTS.md
