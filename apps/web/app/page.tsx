@@ -1,15 +1,12 @@
 import Link from "next/link";
 import {
   ArrowRight,
-  BadgeCheck,
   CircleDollarSign,
   Fingerprint,
   Landmark,
-  LockKeyhole,
   QrCode,
   ScanLine,
   ShieldCheck,
-  Sparkles,
   Wallet,
 } from "lucide-react";
 
@@ -34,17 +31,14 @@ const USE_CASES = [
   {
     title: "Goal-Protected Family Remittances",
     body: "A parent locks the full school term, then releases tuition only when each enrollment step is confirmed. The student scans the school’s local QR to settle.",
-    tag: "Family",
   },
   {
     title: "Borderless Remote Work & Micro-Grants",
     body: "A client in Singapore pays a designer in Cebu against two deliverables. Grants release against verified milestones. No platform custody, no 5–8% wire fee.",
-    tag: "Work",
   },
   {
     title: "Global QR Merchant Pay",
     body: "Inventory, logistics and supplier payments settle to a merchant’s national QR rail — QR Ph, VietQR, PromptPay or Pix — one tranche at a time.",
-    tag: "Merchant",
   },
 ];
 
@@ -52,26 +46,22 @@ const ARCHITECTURE = [
   {
     step: "01",
     title: "Smart account",
-    detail: "The sender connects an OpenZeppelin C... smart account with Face ID / Touch ID. No seed phrase to phish.",
-    icon: Fingerprint,
+    detail: "The sender connects an OpenZeppelin C... smart account with Face ID or Touch ID. No seed phrase to phish.",
   },
   {
     step: "02",
     title: "Oracle-attested receipt",
     detail: "TulayBridge checks Reflector’s SEP-40 tick is fresh, then writes an immutable FX receipt.",
-    icon: BadgeCheck,
   },
   {
     step: "03",
     title: "Milestone escrow",
     detail: "Trustless Work holds USDC on-chain. Each tranche releases only when the sender approves it.",
-    icon: LockKeyhole,
   },
   {
     step: "04",
     title: "Multi-corridor cash-out",
     detail: "The recipient scans a national QR. Gaian receives USDC on Stellar and settles local currency: QR Ph is live, with VietQR, PromptPay and Pix ready.",
-    icon: QrCode,
   },
 ];
 
@@ -81,14 +71,9 @@ export default function Home() {
       <section className="relative mx-auto max-w-6xl px-5 pt-14 pb-20 sm:px-8 sm:pt-20 lg:pt-24">
         <div className="grid items-center gap-16 lg:grid-cols-[1.08fr_0.92fr]">
           <div className="relative z-10">
-            <Badge tone="info" className="mb-6">
-              <Sparkles className="h-3.5 w-3.5" />
-              Stellar Build Your Bridge 2026
-            </Badge>
-
-            <h1 className="max-w-2xl font-serif text-5xl leading-[0.98] tracking-[-0.03em] text-foreground sm:text-6xl lg:text-7xl">
+            <h1 className="max-w-2xl font-serif text-[2.65rem] leading-[1.03] tracking-[-0.03em] text-foreground sm:text-5xl lg:text-[3.5rem]">
               Send USDC{" "}
-              <span className="text-muted-foreground">borderless.</span>
+              <span className="text-muted-foreground">borderless.</span>{" "}
               <br />
               They settle in{" "}
               <span className="relative inline-block text-accent">
@@ -139,11 +124,11 @@ export default function Home() {
                 Non-custodial escrow
               </span>
               <span className="inline-flex items-center gap-2">
-                <Fingerprint className="h-4 w-4 text-primary" />
-                Face ID, not seed phrases
+                <Fingerprint className="h-4 w-4 text-primary" aria-hidden="true" />
+                Passkey, not seed phrases
               </span>
               <span className="inline-flex items-center gap-2">
-                <Landmark className="h-4 w-4 text-accent" />
+                <Landmark className="h-4 w-4 text-accent" aria-hidden="true" />
                 QR Ph live · VietQR · PromptPay · Pix
               </span>
             </div>
@@ -152,15 +137,12 @@ export default function Home() {
           <HeroVisual />
         </div>
 
-        <div className="mt-20 flex flex-wrap items-center gap-x-8 gap-y-4 border-y border-border/70 py-6">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+        <div className="mt-16 flex flex-wrap items-center gap-x-8 gap-y-3 border-y border-border/70 py-6">
+          <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             Built with
           </span>
           {STACK.map((item) => (
-            <span
-              key={item}
-              className="text-sm font-medium text-muted-foreground/90"
-            >
+            <span key={item} className="text-sm font-medium text-muted-foreground">
               {item}
             </span>
           ))}
@@ -169,19 +151,16 @@ export default function Home() {
 
       <section className="mx-auto max-w-6xl px-5 pb-6 sm:px-8">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-          <div>
-            <Badge tone="neutral">Corridors</Badge>
-            <h2 className="mt-4 max-w-xl font-serif text-3xl leading-tight tracking-[-0.02em] sm:text-4xl">
-              One protocol. Four national rails.
-            </h2>
-          </div>
+          <h2 className="max-w-xl font-serif text-3xl leading-tight tracking-[-0.02em] sm:text-4xl">
+            One protocol. Four national rails.
+          </h2>
           <p className="max-w-md text-sm leading-6 text-muted-foreground">
             QR Ph is the live flagship. VietQR, PromptPay and Pix run through
             the same quote → order → on-chain settle path, ready for a real
             rail payload.
           </p>
         </div>
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {CORRIDOR_CODES.map((code) => {
             const corridor = CORRIDORS[code];
             return (
@@ -189,7 +168,7 @@ export default function Home() {
                 key={code}
                 className="rounded-2xl border border-border bg-card p-5"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3">
                   <span className="text-2xl" aria-hidden="true">
                     {corridor.flag}
                   </span>
@@ -198,10 +177,10 @@ export default function Home() {
                   </Badge>
                 </div>
                 <h3 className="mt-4 font-serif text-xl">{corridor.rail}</h3>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-sm text-muted-foreground">
                   {corridor.currency} · {corridor.provider}
                 </p>
-                <p className="mt-3 text-[11px] leading-5 text-muted-foreground">
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
                   {corridor.status === "LIVE"
                     ? "Proven on Stellar testnet with a real Gaian order."
                     : "Wired through the same Gaian v2 router; needs a live rail payload."}
@@ -214,16 +193,13 @@ export default function Home() {
 
       <section id="how" className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <div>
-            <Badge tone="neutral">The last mile</Badge>
-            <h2 className="mt-5 max-w-2xl font-serif text-4xl leading-tight tracking-[-0.02em] sm:text-5xl">
-              Most remittance demos stop at the send.
-              <span className="text-muted-foreground">
-                {" "}
-                Tuláy finishes the journey.
-              </span>
-            </h2>
-          </div>
+          <h2 className="max-w-2xl font-serif text-4xl leading-tight tracking-[-0.02em] sm:text-5xl">
+            Most remittance demos stop at the send.
+            <span className="text-muted-foreground">
+              {" "}
+              Tuláy finishes the journey.
+            </span>
+          </h2>
           <p className="max-w-sm text-sm leading-6 text-muted-foreground">
             One protocol, many national rails. The recipient does not need a
             seed phrase, a crypto exchange, or a bank branch — just the QR code
@@ -234,39 +210,20 @@ export default function Home() {
         <div className="mt-12 grid gap-5 md:grid-cols-3">
           {[
             {
-              number: "01",
               title: "Connect with a passkey",
               body: "The sender connects a C... smart account with Face ID or Touch ID. In this testnet build the platform G... relayer submits the release and signs the TulayBridge receipt; V2 does not accept a C... approver. Live actions need the stage access code.",
-              icon: Fingerprint,
-              tone: "text-primary",
             },
             {
-              number: "02",
               title: "Release by milestone",
               body: "Trustless Work keeps each tranche separate. Tuition, groceries and utilities are not one blind lump sum; the sender approves what is real.",
-              icon: LockKeyhole,
-              tone: "text-accent",
             },
             {
-              number: "03",
               title: "Cash out to a local QR",
               body: "Released USDC moves to the settlement treasury. Gaian quotes the local rate, receives the on-chain Stellar payment, and settles to the scanned national QR.",
-              icon: QrCode,
-              tone: "text-info",
             },
           ].map((item) => (
-            <Card key={item.number} className="p-7">
-              <div className="flex items-start justify-between">
-                <span className="font-mono text-xs text-muted-foreground">
-                  {item.number}
-                </span>
-                <span
-                  className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-muted/60 ${item.tone}`}
-                >
-                  <item.icon className="h-5 w-5" />
-                </span>
-              </div>
-              <h3 className="mt-8 font-serif text-2xl tracking-tight">
+            <Card key={item.title} className="p-6 sm:p-7">
+              <h3 className="font-serif text-xl tracking-tight sm:text-2xl">
                 {item.title}
               </h3>
               <p className="mt-3 text-sm leading-6 text-muted-foreground">
@@ -280,8 +237,7 @@ export default function Home() {
       <section className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
         <div className="grid gap-10 rounded-[2rem] border border-border bg-card/60 p-7 sm:p-10 lg:grid-cols-[0.85fr_1.15fr] lg:items-center">
           <div>
-            <Badge tone="warning">Built for real moments</Badge>
-            <h2 className="mt-5 font-serif text-4xl leading-tight tracking-[-0.02em]">
+            <h2 className="font-serif text-3xl leading-tight tracking-[-0.02em] sm:text-4xl">
               A remittance is not always one payment.
             </h2>
             <p className="mt-4 max-w-md text-sm leading-6 text-muted-foreground">
@@ -289,13 +245,13 @@ export default function Home() {
               buffer that should not be released yet. Milestones make that
               rhythm legible on-chain.
             </p>
-            <div className="mt-7 inline-flex items-center gap-3 rounded-2xl border border-border bg-background/60 px-4 py-3">
-              <CircleDollarSign className="h-5 w-5 text-accent" />
+            <div className="mt-7 inline-flex items-center gap-3 rounded-2xl bg-background/70 px-4 py-3">
+              <CircleDollarSign className="h-5 w-5 text-accent" aria-hidden="true" />
               <div>
-                <p className="text-xs font-semibold text-foreground">
+                <p className="text-sm font-semibold text-foreground">
                   300 USDC locked · 3 tranches
                 </p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   One escrow, released one milestone at a time
                 </p>
               </div>
@@ -306,15 +262,12 @@ export default function Home() {
             {USE_CASES.map((useCase) => (
               <div
                 key={useCase.title}
-                className="rounded-2xl border border-border bg-background/70 p-5"
+                className="rounded-2xl bg-background/70 p-5"
               >
-                <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                  {useCase.tag}
-                </span>
-                <h3 className="mt-3 font-serif text-xl leading-tight">
+                <h3 className="font-serif text-xl leading-tight">
                   {useCase.title}
                 </h3>
-                <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
                   {useCase.body}
                 </p>
               </div>
@@ -325,12 +278,9 @@ export default function Home() {
 
       <section id="architecture" className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <div>
-            <Badge tone="neutral">Under the hood</Badge>
-            <h2 className="mt-5 max-w-2xl font-serif text-4xl leading-tight tracking-[-0.02em] sm:text-5xl">
-              Four layers. One honest bridge.
-            </h2>
-          </div>
+          <h2 className="max-w-2xl font-serif text-4xl leading-tight tracking-[-0.02em] sm:text-5xl">
+            Four layers. One honest bridge.
+          </h2>
           <p className="max-w-sm text-sm leading-6 text-muted-foreground">
             Secrets live on the server. The browser only touches the passkey and
             the camera. Simulated outputs are always labeled.
@@ -340,17 +290,11 @@ export default function Home() {
         <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {ARCHITECTURE.map((item) => (
             <div
-              key={item.step}
-              className="relative rounded-2xl border border-border bg-card p-6"
+              key={item.title}
+              className="rounded-2xl border border-border bg-card p-6"
             >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  {item.step}
-                </span>
-                <item.icon className="h-5 w-5 text-primary" />
-              </div>
-              <h3 className="mt-7 font-serif text-xl">{item.title}</h3>
-              <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              <h3 className="font-serif text-xl">{item.title}</h3>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 {item.detail}
               </p>
             </div>
@@ -359,10 +303,10 @@ export default function Home() {
 
         <div className="mt-6 grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
           <div className="rounded-2xl border border-border bg-card/70 p-6">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               The flow
             </p>
-            <div className="mt-5 flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
               {[
                 "Passkey smart account",
                 "TulayBridge receipt",
@@ -376,15 +320,15 @@ export default function Home() {
                     {item}
                   </span>
                   {index < all.length - 1 ? (
-                    <ArrowRight className="h-3.5 w-3.5 text-border" />
+                    <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                   ) : null}
                 </span>
               ))}
             </div>
           </div>
 
-          <div className="rounded-2xl border border-success/25 bg-success/5 p-6">
-            <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-success">
+          <div className="rounded-2xl border border-success/25 bg-success/10 p-6">
+            <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-success">
               <StatusDot tone="success" />
               Architecture note
             </p>
@@ -404,8 +348,7 @@ export default function Home() {
         <Card className="overflow-hidden p-0">
           <div className="grid gap-8 p-8 sm:p-10 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
             <div>
-              <Badge tone="success">Try the two-sided demo</Badge>
-              <h2 className="mt-5 max-w-xl font-serif text-4xl leading-tight tracking-[-0.02em]">
+              <h2 className="max-w-xl font-serif text-4xl leading-tight tracking-[-0.02em]">
                 Send from anywhere. Cash out where it matters.
               </h2>
               <p className="mt-4 max-w-lg text-sm leading-6 text-muted-foreground">
@@ -448,63 +391,39 @@ export default function Home() {
 
 function HeroVisual() {
   return (
-    <div className="relative mx-auto w-full max-w-md lg:max-w-none">
-      <div className="absolute -left-6 top-10 hidden w-44 rotate-[-7deg] rounded-2xl border border-border bg-card/90 p-4 shadow-lg backdrop-blur sm:block">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-          Passkey verified
-        </p>
-        <p className="mt-2 text-sm font-semibold text-foreground">
-          Smart account connected
-        </p>
-        <p className="mt-1 font-mono text-[10px] text-muted-foreground">
-          C...9F2A · auth payload
-        </p>
-      </div>
-
-      <div className="absolute -right-4 bottom-16 hidden w-48 rotate-[6deg] rounded-2xl border border-border bg-card/90 p-4 shadow-lg backdrop-blur sm:block">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-          Reflector SEP-40
-        </p>
-        <p className="mt-2 text-sm font-semibold text-foreground">
-          Tick is fresh
-        </p>
-        <p className="mt-1 font-mono text-[10px] text-muted-foreground">
-          1.0000 USD · 14 dec
-        </p>
-      </div>
-
-      <div className="phone-shadow relative mx-auto w-[19.5rem] rounded-[2.6rem] border border-border bg-[#0e2f2c] p-3">
+    <div className="mx-auto w-full max-w-md">
+      <div className="phone-shadow relative mx-auto w-full max-w-[19.5rem] rounded-[2.6rem] border border-border bg-[#0e2f2c] p-3">
         <div className="overflow-hidden rounded-[2.1rem] bg-[#fbf7ef]">
           <div className="flex items-center justify-between border-b border-black/5 px-5 py-4">
             <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0e4f48] text-[10px] font-bold text-[#fffdf9]">
+              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0e4f48] text-xs font-bold text-[#fffdf9]">
                 T
               </div>
               <div>
-                <p className="text-[10px] font-semibold text-[#102a2a]">
+                <p className="text-xs font-semibold text-[#102a2a]">
                   Tuláy remittance
                 </p>
-                <p className="text-[9px] text-[#62736e]">to Maria · Cebu</p>
+                <p className="text-xs text-[#4d5e59]">to Maria · Cebu</p>
               </div>
             </div>
-            <span className="rounded-full bg-[#2f7d5d]/10 px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-[#2f7d5d]">
+            <span className="rounded-full bg-[#236b4e]/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.06em] text-[#1f6147]">
               Funded
             </span>
           </div>
 
           <div className="px-5 py-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#62736e]">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#4d5e59]">
               Escrow balance
             </p>
             <div className="mt-2 flex items-end gap-2">
               <p className="font-serif text-5xl tracking-[-0.04em] text-[#102a2a]">
                 300
               </p>
-              <span className="mb-2 text-xs font-semibold text-[#62736e]">
+              <span className="mb-2 text-xs font-semibold text-[#4d5e59]">
                 USDC
               </span>
             </div>
-            <p className="mt-1 text-[10px] text-[#62736e]">
+            <p className="mt-1 text-xs text-[#4d5e59]">
               ≈ PHP 17,250 · QR Ph flagship
             </p>
 
@@ -516,23 +435,24 @@ function HeroVisual() {
               ].map((item) => (
                 <div
                   key={item.label}
-                  className="flex items-center justify-between rounded-xl border border-black/5 bg-white/60 px-3 py-2.5"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-black/5 bg-white/60 px-3 py-2.5"
                 >
                   <div className="flex items-center gap-2">
                     <span
-                      className={`flex h-5 w-5 items-center justify-center rounded-full text-[9px] ${
+                      aria-hidden="true"
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs ${
                         item.done
-                          ? "bg-[#2f7d5d] text-white"
-                          : "bg-[#e9e1d3] text-[#62736e]"
+                          ? "bg-[#236b4e] text-white"
+                          : "bg-[#e9e1d3] text-[#4d5e59]"
                       }`}
                     >
                       {item.done ? "✓" : "·"}
                     </span>
-                    <span className="text-[10px] font-medium text-[#102a2a]">
+                    <span className="text-xs font-medium text-[#102a2a]">
                       {item.label}
                     </span>
                   </div>
-                  <span className="font-mono text-[10px] text-[#102a2a]">
+                  <span className="font-mono text-xs text-[#102a2a]">
                     {item.amount}
                   </span>
                 </div>
@@ -540,18 +460,18 @@ function HeroVisual() {
             </div>
 
             <div className="mt-5 rounded-2xl bg-[#0e4f48] p-4 text-[#fffdf9]">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/60">
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/85">
                     Cash-out
                   </p>
                   <p className="mt-1 text-sm font-semibold">Scan to settle locally</p>
                 </div>
-                <QrCode className="h-9 w-9 text-[#e4684a]" />
+                <QrCode className="h-9 w-9 shrink-0 text-[#f0a18e]" aria-hidden="true" />
               </div>
-              <div className="mt-3 flex items-center justify-between text-[9px] text-white/70">
+              <div className="mt-3 flex items-center justify-between gap-3 text-xs text-white/85">
                 <span>Maya · •••• 1234</span>
-                <span className="rounded-full bg-white/10 px-2 py-1">
+                <span className="rounded-full bg-white/15 px-2 py-1">
                   On-chain
                 </span>
               </div>
@@ -560,17 +480,42 @@ function HeroVisual() {
         </div>
       </div>
 
-      <div className="animate-drift absolute -bottom-4 left-1/2 w-[17rem] -translate-x-1/2 rounded-2xl border border-border bg-card p-4 shadow-xl">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-success/10 text-success">
-              <ShieldCheck className="h-4 w-4" />
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+            Passkey verified
+          </p>
+          <p className="mt-1.5 text-sm font-semibold leading-5 text-foreground">
+            Smart account connected
+          </p>
+          <p className="mt-1 font-mono text-xs text-muted-foreground">
+            C...9F2A · WebAuthn
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+            Reflector SEP-40
+          </p>
+          <p className="mt-1.5 text-sm font-semibold leading-5 text-foreground">
+            Tick is fresh
+          </p>
+          <p className="mt-1 font-mono text-xs text-muted-foreground">
+            1.0000 USD · 14 dec
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-success/10 text-success">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             </span>
             <div>
-              <p className="text-[10px] font-semibold text-foreground">
+              <p className="text-xs font-semibold text-foreground">
                 PHP 17,250 settled
               </p>
-              <p className="text-[9px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Gaian · QR Ph · on-chain Stellar
               </p>
             </div>

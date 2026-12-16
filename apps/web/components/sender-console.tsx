@@ -5,7 +5,6 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
-  CircleDollarSign,
   Copy,
   ExternalLink,
   Fingerprint,
@@ -13,8 +12,6 @@ import {
   LockKeyhole,
   Plus,
   QrCode,
-  ReceiptText,
-  ShieldCheck,
   Trash2,
   Wallet,
 } from "lucide-react";
@@ -407,8 +404,7 @@ export function SenderConsole() {
     <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16">
       <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
         <div>
-          <Badge tone="info">Sender side</Badge>
-          <h1 className="mt-5 max-w-2xl font-serif text-4xl leading-tight tracking-[-0.03em] sm:text-5xl">
+          <h1 className="max-w-2xl font-serif text-3xl leading-tight tracking-[-0.03em] sm:text-4xl lg:text-5xl">
             {isDemo
               ? "Lock a cross-border payment with Face ID."
               : "Lock a cross-border payment from your smart account."}
@@ -419,7 +415,7 @@ export function SenderConsole() {
             recipient cashes out to a local QR.
           </p>
         </div>
-        <div className="rounded-2xl border border-border bg-card/70 p-4 text-xs text-muted-foreground">
+        <div className="max-w-xs rounded-2xl bg-card/80 p-4 text-xs leading-5 text-muted-foreground">
           <p className="font-semibold text-foreground">
             {isDemo ? "Demo wallet" : "Live testnet"}
           </p>
@@ -457,34 +453,32 @@ export function SenderConsole() {
         ]}
       />
 
-      <div className="mt-9 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-        <div className="space-y-6">
-          <Card className="p-6 sm:p-7">
-            <div className="flex items-start justify-between gap-4">
+      <div className="mt-9 grid gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:items-start">
+        <div className="contents">
+          <Card className="p-6 sm:p-7 lg:col-span-2">
+            <div className="grid gap-5 lg:grid-cols-[1fr_1.1fr] lg:items-center">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                  1 · Sender wallet
-                </p>
-                <h2 className="mt-2 font-serif text-2xl">
+                <h2 className="font-serif text-xl sm:text-2xl">
                   {isDemo ? "Face ID, not a seed phrase" : "Passkey smart account, no seed phrase"}
                 </h2>
+                <p className="mt-2 max-w-[65ch] text-sm leading-6 text-muted-foreground">
+                  {isDemo
+                    ? "Use the demo wallet to preview the full sender flow."
+                    : "Create a smart account or reconnect an existing one. Your passkey stays in this browser."}
+                </p>
               </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                <Fingerprint className="h-5 w-5" />
-              </span>
-            </div>
 
-            <div className="mt-5 rounded-2xl border border-border bg-background/60 p-4">
+              <div className="rounded-2xl bg-background/60 p-4">
               {walletState === "connected" ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
+                    <p className="text-xs uppercase tracking-[0.12em] text-muted-foreground">
                       Smart wallet
                     </p>
                     <p className="mt-1 font-mono text-sm text-foreground">
                       {shortAddress(sender, 8)}
                     </p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       C... contract account · Smart Account Kit
                     </p>
                   </div>
@@ -539,27 +533,27 @@ export function SenderConsole() {
                   </div>
                 </div>
               )}
+              </div>
             </div>
 
             {walletError ? (
-              <p className="mt-3 flex items-start gap-2 text-xs text-danger">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <p
+                role="alert"
+                className="mt-3 flex items-start gap-2 text-xs leading-5 text-danger"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 {walletError}
               </p>
             ) : null}
           </Card>
 
-          <Card className="p-6 sm:p-7">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                  2 · Recipient, corridor and tranches
-                </p>
-                <h2 className="mt-2 font-serif text-2xl">What are you sending?</h2>
-              </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent/10 text-accent">
-                <CircleDollarSign className="h-5 w-5" />
-              </span>
+          <Card className="p-6 sm:p-7 lg:col-start-1 lg:row-start-2 lg:row-span-3">
+            <div>
+              <h2 className="font-serif text-xl sm:text-2xl">What are you sending?</h2>
+              <p className="mt-2 max-w-[65ch] text-sm leading-6 text-muted-foreground">
+                Choose a preset, set the payout corridor, and split the total
+                into milestones you can release one at a time.
+              </p>
             </div>
 
             <div className="mt-5 flex flex-wrap gap-2">
@@ -576,12 +570,11 @@ export function SenderConsole() {
               ))}
             </div>
             {!isDemo ? (
-              <p className="mt-3 rounded-xl border border-info/20 bg-info/5 p-3 text-xs leading-5 text-info">
+              <p className="mt-3 max-w-[64ch] rounded-xl bg-info/10 p-3 text-xs leading-5 text-info">
                 Live testnet presets total 15 USDC so the platform treasury can
-                fund the escrow and also cover the Gaian cash-out. The platform
-                G... relayer signs the Trustless Work escrow and the
-                TulayBridge receipt; this browser is authorized by the stage
-                access code.
+                fund the escrow and cover the Gaian cash-out. The platform G...
+                relayer signs the escrow and receipt; this browser is authorized
+                by the stage access code.
               </p>
             ) : null}
 
@@ -598,7 +591,7 @@ export function SenderConsole() {
                   value={recipientAddress}
                   onChange={(event) => setRecipientAddress(event.target.value)}
                   placeholder="G..."
-                  className="font-mono text-xs"
+                  className="font-mono text-base sm:text-sm"
                 />
               </Field>
             </div>
@@ -613,7 +606,7 @@ export function SenderConsole() {
                   onChange={(event) =>
                     setPayoutCorridor(event.target.value as CorridorCode)
                   }
-                  className="h-11 w-full rounded-xl border border-border bg-white/70 px-3 text-sm text-foreground outline-none focus:border-primary/40 focus:ring-4 focus:ring-primary/10"
+                  className="h-11 w-full rounded-xl border border-border bg-card px-3.5 text-base text-foreground outline-none focus:border-primary focus:ring-4 focus:ring-primary/15 sm:text-sm"
                 >
                   {CORRIDOR_CODES.map((code) => {
                     const item = CORRIDORS[code];
@@ -636,7 +629,7 @@ export function SenderConsole() {
 
             <div className="mt-5 space-y-3">
               <div className="flex items-center justify-between">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                   Milestones
                 </p>
                 <Button
@@ -660,7 +653,7 @@ export function SenderConsole() {
               {milestones.map((milestone, index) => (
                 <div
                   key={index}
-                  className="grid gap-3 rounded-2xl border border-border bg-background/50 p-3 sm:grid-cols-[1fr_7rem_2.5rem]"
+                  className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-2xl bg-background/60 p-3 sm:grid-cols-[1fr_7rem_2.75rem] sm:items-center sm:gap-2.5"
                 >
                   <Input
                     value={milestone.description}
@@ -668,7 +661,8 @@ export function SenderConsole() {
                       updateMilestone(index, { description: event.target.value })
                     }
                     placeholder="Milestone description"
-                    className="h-10 border-transparent bg-transparent px-2"
+                    aria-label={`Milestone ${index + 1} description`}
+                    className="col-span-2 border-transparent bg-transparent px-2 shadow-none sm:col-span-1"
                   />
                   <div className="relative">
                     <Input
@@ -681,16 +675,17 @@ export function SenderConsole() {
                           amountUsdc: Number(event.target.value),
                         })
                       }
-                      className="h-10 pr-12 text-right font-mono"
+                      aria-label={`Milestone ${index + 1} amount in USDC`}
+                      className="border-transparent bg-transparent pr-12 text-right font-mono shadow-none"
                     />
-                    <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-semibold uppercase text-muted-foreground">
+                    <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs font-semibold uppercase text-muted-foreground">
                       USDC
                     </span>
                   </div>
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-10 w-10 p-0 text-muted-foreground hover:text-danger"
+                    className="h-11 w-11 p-0 text-muted-foreground hover:text-danger"
                     onClick={() =>
                       setMilestones((current) =>
                         current.length === 1
@@ -700,7 +695,7 @@ export function SenderConsole() {
                     }
                     aria-label={`Remove milestone ${index + 1}`}
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </Button>
                 </div>
               ))}
@@ -715,7 +710,7 @@ export function SenderConsole() {
                 detail={`${milestones.length} milestone${milestones.length === 1 ? "" : "s"} · release one at a time`}
               />
               <div className="text-right">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                   Indicative {corridor.currency}
                 </p>
                 <p className="mt-1 font-serif text-2xl">
@@ -724,7 +719,7 @@ export function SenderConsole() {
                     payoutCorridor,
                   )}
                 </p>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
                   at the Gaian {corridor.rail} quote, not a guarantee
                 </p>
               </div>
@@ -735,35 +730,33 @@ export function SenderConsole() {
               size="lg"
               onClick={createEscrow}
               disabled={escrowLoading || !sender}
+              aria-busy={escrowLoading}
             >
-              {escrowLoading ? <Spinner /> : <LockKeyhole className="h-4 w-4" />}
+              {escrowLoading ? <Spinner /> : <LockKeyhole className="h-4 w-4" aria-hidden="true" />}
               {escrowLoading ? "Locking escrow…" : "Lock USDC in escrow"}
-              {!escrowLoading ? <ArrowRight className="h-4 w-4" /> : null}
+              {!escrowLoading ? <ArrowRight className="h-4 w-4" aria-hidden="true" /> : null}
             </Button>
 
             {escrowError ? (
-              <p className="mt-3 flex items-start gap-2 text-xs text-danger">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <p role="alert" className="mt-3 flex items-start gap-2 text-xs leading-5 text-danger">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 {escrowError}
               </p>
             ) : null}
           </Card>
         </div>
 
-        <div className="space-y-6">
-          <Card className="p-6 sm:p-7">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                  Escrow state
-                </p>
-                <h2 className="mt-2 font-serif text-2xl">
-                  {escrow ? "Locked and visible" : "Nothing locked yet"}
-                </h2>
-              </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                <ShieldCheck className="h-5 w-5" />
-              </span>
+        <div className="contents">
+          <Card className="p-6 sm:p-7 lg:col-start-2 lg:row-start-2">
+            <div>
+              <h2 className="font-serif text-xl sm:text-2xl">
+                {escrow ? "Locked and visible" : "Nothing locked yet"}
+              </h2>
+              <p className="mt-2 max-w-[62ch] text-sm leading-6 text-muted-foreground">
+                {escrow
+                  ? "Every milestone stays in the escrow contract until you release it."
+                  : "Connect the wallet, set the tranches, then lock the total. This panel will show the live escrow state."}
+              </p>
             </div>
 
             {escrow ? (
@@ -778,18 +771,19 @@ export function SenderConsole() {
                   <button
                     type="button"
                     onClick={() => navigator.clipboard?.writeText(escrow.contractId)}
-                    className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-[10px] font-mono text-muted-foreground hover:text-foreground"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-3 font-mono text-xs text-muted-foreground hover:text-foreground"
+                    aria-label="Copy escrow contract ID"
                   >
-                    <Copy className="h-3 w-3" />
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                     {shortAddress(escrow.contractId, 6)}
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 rounded-2xl border border-border bg-background/60 p-4">
+                <div className="grid grid-cols-2 gap-4 rounded-2xl bg-background/60 p-4">
                   <Stat label="Total" value={`${formatUsdc(escrow.totalUsdc)} USDC`} />
                   <Stat label="Recipient" value={recipientName} detail={shortAddress(escrow.recipient)} />
                 </div>
-                <p className="text-[11px] leading-5 text-muted-foreground">
+                <p className="text-xs leading-5 text-muted-foreground">
                   Escrow signer:{" "}
                   <span className="font-mono text-foreground">
                     {shortAddress(escrow.approver)}
@@ -800,9 +794,9 @@ export function SenderConsole() {
                 </p>
 
                 {escrow.bridgeReceipt ? (
-                  <div className="rounded-xl border border-border bg-background/60 p-3">
+                  <div className="rounded-xl bg-background/60 p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[11px] font-semibold text-foreground">
+                      <p className="text-xs font-semibold text-foreground">
                         TulayBridge receipt
                       </p>
                       <Badge
@@ -815,19 +809,19 @@ export function SenderConsole() {
                           : "On-chain"}
                       </Badge>
                     </div>
-                    <p className="mt-1 font-mono text-[10px] text-muted-foreground">
+                    <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
                       {escrow.bridgeReceipt.eventTopic} ·{" "}
                       {shortAddress(escrow.bridgeReceipt.txHash, 10)}
                     </p>
-                    <div className="mt-2 flex flex-wrap items-center gap-3 text-[10px]">
+                    <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
                       {escrow.bridgeReceipt.explorerUrl ? (
                         <a
                           href={escrow.bridgeReceipt.explorerUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4"
+                          className="inline-flex min-h-10 items-center gap-1 font-medium text-foreground underline underline-offset-4"
                         >
-                          Stellar Expert <ExternalLink className="h-3 w-3" />
+                          Stellar Expert <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                         </a>
                       ) : (
                         <span className="text-muted-foreground">
@@ -842,7 +836,7 @@ export function SenderConsole() {
                     </div>
                   </div>
                 ) : escrow.bridgeReceiptError ? (
-                  <p className="rounded-xl border border-warning/20 bg-warning/5 p-3 text-xs leading-5 text-warning">
+                  <p role="alert" className="rounded-xl bg-warning/10 p-3 text-xs leading-5 text-warning">
                     Escrow funded, but the TulayBridge receipt failed:{" "}
                     {escrow.bridgeReceiptError}
                   </p>
@@ -855,10 +849,8 @@ export function SenderConsole() {
                       <div
                         key={milestone.index}
                         className={cn(
-                          "rounded-2xl border p-3",
-                          isReleased
-                            ? "border-success/25 bg-success/5"
-                            : "border-border bg-card",
+                          "rounded-2xl p-3",
+                          isReleased ? "bg-success/10" : "bg-background/60",
                         )}
                       >
                         <div className="flex items-start justify-between gap-3">
@@ -866,7 +858,7 @@ export function SenderConsole() {
                             <p className="text-sm font-medium text-foreground">
                               {milestone.description}
                             </p>
-                            <p className="mt-1 text-[11px] text-muted-foreground">
+                            <p className="mt-1 text-xs text-muted-foreground">
                               Tranche {milestone.index + 1} · {formatUsdc(milestone.amountUsdc)} USDC
                             </p>
                           </div>
@@ -878,11 +870,12 @@ export function SenderConsole() {
                               variant="secondary"
                               onClick={() => releaseMilestone(milestone.index)}
                               disabled={releaseIndex !== null}
+                              aria-busy={releaseIndex === milestone.index}
                             >
                               {releaseIndex === milestone.index ? (
                                 <Spinner />
                               ) : (
-                                <Fingerprint className="h-3.5 w-3.5" />
+                                <Fingerprint className="h-3.5 w-3.5" aria-hidden="true" />
                               )}
                               Release
                             </Button>
@@ -894,23 +887,23 @@ export function SenderConsole() {
                 </div>
 
                 {releaseNotice ? (
-                  <p className="rounded-xl border border-success/20 bg-success/5 p-3 text-xs leading-5 text-success">
+                  <p role="status" aria-live="polite" className="rounded-xl bg-success/10 p-3 text-xs leading-5 text-success">
                     {releaseNotice}
                   </p>
                 ) : null}
 
                 {releaseLink ? (
-                  <div className="rounded-xl border border-success/20 bg-success/5 p-3 text-xs leading-5">
+                  <div className="rounded-xl bg-success/10 p-3 text-xs leading-5">
                     <a
                       href={releaseLink}
-                      className="inline-flex items-center gap-2 font-semibold text-success underline underline-offset-4"
+                      className="inline-flex min-h-11 items-center gap-2 font-semibold text-success underline underline-offset-4"
                     >
-                      Cash out this tranche <ArrowRight className="h-3.5 w-3.5" />
+                      Cash out this tranche <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
-                    <div className="mt-2 flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground">
+                    <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                       {fystackSettlementId ? (
                         <span className="inline-flex items-center gap-1">
-                          <Link2 className="h-3 w-3" />
+                          <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                           Fystack {shortAddress(fystackSettlementId, 8)}
                         </span>
                       ) : null}
@@ -922,12 +915,12 @@ export function SenderConsole() {
                           href={releaseExplorerUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4"
+                          className="inline-flex min-h-10 items-center gap-1 font-medium text-foreground underline underline-offset-4"
                         >
-                          Release tx <ExternalLink className="h-3 w-3" />
+                          Release tx <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                         </a>
                       ) : releaseTxHash ? (
-                        <span className="font-mono">
+                        <span className="break-all font-mono">
                           Release {shortAddress(releaseTxHash, 8)}
                         </span>
                       ) : null}
@@ -936,19 +929,19 @@ export function SenderConsole() {
                 ) : null}
 
                 {releaseError ? (
-                  <p className="flex items-start gap-2 rounded-xl border border-danger/20 bg-danger/5 p-3 text-xs leading-5 text-danger">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <p role="alert" className="flex items-start gap-2 rounded-xl bg-danger/10 p-3 text-xs leading-5 text-danger">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     {releaseError}
                   </p>
                 ) : null}
               </div>
             ) : (
-              <div className="mt-5 rounded-2xl border border-dashed border-border bg-background/40 p-6 text-center">
-                <LockKeyhole className="mx-auto h-7 w-7 text-muted-foreground/60" />
+              <div className="mt-5 rounded-2xl bg-background/50 p-6 text-center">
+                <LockKeyhole className="mx-auto h-7 w-7 text-muted-foreground" aria-hidden="true" />
                 <p className="mt-3 text-sm font-medium text-foreground">
                   The escrow will appear here
                 </p>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                <p className="mx-auto mt-1 max-w-[52ch] text-xs leading-5 text-muted-foreground">
                   Connect the wallet, define the tranches, then lock the total.
                   {isDemo
                     ? " The simulated Face ID gate authorizes the demo receipt and escrow release."
@@ -958,21 +951,17 @@ export function SenderConsole() {
             )}
           </Card>
 
-          <Card className="p-6 sm:p-7">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                  Reflector receipt
-                </p>
-                <h2 className="mt-2 font-serif text-2xl">FX, with a timestamp</h2>
-              </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-info/10 text-info">
-                <ReceiptText className="h-5 w-5" />
-              </span>
+          <Card className="p-6 sm:p-7 lg:col-start-2 lg:row-start-3">
+            <div>
+              <h2 className="font-serif text-xl sm:text-2xl">Reflector receipt</h2>
+              <p className="mt-2 max-w-[60ch] text-sm leading-6 text-muted-foreground">
+                FX, with a timestamp. TulayBridge records the oracle price and
+                ledger time without moving funds.
+              </p>
             </div>
 
             {receiptLoading ? (
-              <div className="mt-5 flex items-center gap-2 text-sm text-muted-foreground">
+              <div className="mt-5 flex items-center gap-2 text-sm text-muted-foreground" role="status" aria-live="polite">
                 <Spinner /> Reading TulayBridge…
               </div>
             ) : receipt ? (
@@ -981,35 +970,35 @@ export function SenderConsole() {
                   <Badge tone={receipt.simulated ? "warning" : "success"}>
                     {receipt.simulated ? "Simulated" : "On-chain"}
                   </Badge>
-                  <span className="font-mono text-[10px] text-muted-foreground">
+                  <span className="font-mono text-xs text-muted-foreground">
                     {receipt.payoutRail}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <div>
-                    <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                    <p className="text-xs uppercase tracking-[0.1em] text-muted-foreground">
                       Amount
                     </p>
-                    <p className="font-mono">{receipt.usdcAmount} USDC</p>
+                    <p className="mt-1 font-mono">{receipt.usdcAmount} USDC</p>
                   </div>
                   <div>
-                    <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                    <p className="text-xs uppercase tracking-[0.1em] text-muted-foreground">
                       Oracle tick
                     </p>
-                    <p className="font-mono">
+                    <p className="mt-1 font-mono">
                       {formatDate(Number(receipt.oracleTimestamp))}
                     </p>
                   </div>
                 </div>
-                <p className="text-xs leading-5 text-muted-foreground">
+                <p className="max-w-[62ch] text-xs leading-5 text-muted-foreground">
                   The receipt stores the oracle price, decimals, tick timestamp
                   and the ledger time it was recorded. It does not move funds;
                   Trustless Work is the custody layer.
                 </p>
               </div>
             ) : (
-              <div className="mt-5 space-y-3 text-sm text-muted-foreground">
-                <p>
+              <div className="mt-5 space-y-3 text-sm leading-6 text-muted-foreground">
+                <p className="max-w-[62ch]">
                   Release a tranche to record a receipt in{" "}
                   <span className="font-mono text-xs text-foreground">
                     TulayBridge
@@ -1017,7 +1006,7 @@ export function SenderConsole() {
                   .
                 </p>
                 {receiptError ? (
-                  <p className="rounded-xl border border-border bg-background/50 p-3 text-xs">
+                  <p role="alert" className="rounded-xl bg-background/60 p-3 text-xs leading-5">
                     {receiptError}
                   </p>
                 ) : null}
@@ -1025,30 +1014,34 @@ export function SenderConsole() {
             )}
           </Card>
 
-          <div className="rounded-2xl border border-border bg-card/50 p-5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              Next
-            </p>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          <Card className="p-5 lg:col-start-2 lg:row-start-4">
+            <h2 className="font-serif text-xl">Next step</h2>
+            <p className="mt-2 max-w-[60ch] text-sm leading-6 text-muted-foreground">
               After a release, open the{" "}
-              <a href="/cashout" className="font-medium text-foreground underline underline-offset-4">
+              <a href="/cashout" className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4">
                 cash-out flow
               </a>{" "}
-              and scan the demo QR. Gaian will quote {corridor.currency} through
+              and scan the QR payload. Gaian will quote {corridor.currency} through
               the {corridor.rail} rail, take the on-chain Stellar payment, and
               show the settlement timeline.
             </p>
             <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
-              <QrCode className="h-4 w-4 text-accent" />
-              Demo QR is prefilled on the next page
+              <QrCode className="h-4 w-4 text-accent" aria-hidden="true" />
+              {isDemo ? "Demo QR" : "Sample QR payload"} is prefilled on the next page
             </div>
-          </div>
+          </Card>
         </div>
       </div>
 
       {biometric !== "idle" ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#102a2a]/30 p-5 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-[2rem] border border-border bg-card p-8 text-center shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#102a2a]/45 p-5">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="biometric-title"
+            aria-live="polite"
+            className="w-full max-w-sm rounded-[2rem] border border-border bg-card p-8 text-center shadow-2xl"
+          >
             <div
               className={cn(
                 "mx-auto flex h-20 w-20 items-center justify-center rounded-full border-4",
@@ -1058,12 +1051,12 @@ export function SenderConsole() {
               )}
             >
               {biometric === "checking" ? (
-                <Fingerprint className="h-9 w-9 animate-pulse text-primary" />
+                <Fingerprint className="h-9 w-9 animate-pulse text-primary" aria-hidden="true" />
               ) : (
-                <CheckCircle2 className="h-9 w-9 text-success" />
+                <CheckCircle2 className="h-9 w-9 text-success" aria-hidden="true" />
               )}
             </div>
-            <p className="mt-5 font-serif text-2xl">
+            <p id="biometric-title" className="mt-5 font-serif text-2xl">
               {biometric === "checking" ? "Checking Face ID" : "Authorized"}
             </p>
             <p className="mt-2 text-sm text-muted-foreground">{biometricLabel}</p>

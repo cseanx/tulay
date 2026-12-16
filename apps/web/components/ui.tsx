@@ -21,7 +21,7 @@ const buttonVariants: Record<ButtonVariant, string> = {
 };
 
 const buttonSizes: Record<ButtonSize, string> = {
-  sm: "h-9 px-3 text-xs",
+  sm: "h-11 px-4 text-xs",
   md: "h-11 px-5 text-sm",
   lg: "h-13 px-7 text-base",
 };
@@ -38,7 +38,7 @@ export function Button({
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-full font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
+        "inline-flex items-center justify-center gap-2 rounded-full font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         buttonVariants[variant],
         buttonSizes[size],
         className,
@@ -85,7 +85,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em]",
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase leading-none tracking-[0.12em]",
         badgeTones[tone],
         className,
       )}
@@ -102,7 +102,7 @@ export function Input({
   return (
     <input
       className={cn(
-        "h-11 w-full rounded-xl border border-border bg-white/70 px-3 text-sm text-foreground placeholder:text-muted-foreground/70 focus:border-primary/40 focus:outline-none focus:ring-4 focus:ring-primary/10",
+        "h-11 w-full rounded-xl border border-border bg-card px-3.5 text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15 sm:text-sm",
         className,
       )}
       {...props}
@@ -123,10 +123,10 @@ export function Field({
 }) {
   return (
     <label className={cn("block space-y-2", className)}>
-      <span className="flex items-center justify-between gap-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+      <span className="flex items-center justify-between gap-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {label}
         {hint ? (
-          <span className="font-normal normal-case tracking-normal text-muted-foreground/80">
+          <span className="text-right font-normal normal-case tracking-normal text-muted-foreground">
             {hint}
           </span>
         ) : null}
@@ -162,11 +162,13 @@ export function Stat({
       <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         {label}
       </p>
-      <p className="mt-1 text-xl font-semibold tracking-tight text-foreground">
+      <p className="mt-1 break-words text-xl font-semibold tracking-tight text-foreground">
         {value}
       </p>
       {detail ? (
-        <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
+        <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">
+          {detail}
+        </p>
       ) : null}
     </div>
   );

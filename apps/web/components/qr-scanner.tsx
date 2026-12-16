@@ -83,7 +83,7 @@ export function QrScanner({
           {active ? <CameraOff className="h-4 w-4" /> : <Camera className="h-4 w-4" />}
           {active ? "Stop camera" : "Scan with camera"}
         </Button>
-        <span className="text-[11px] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           Point the rear camera at the {railLabel} code. No image leaves the
           browser.
         </span>

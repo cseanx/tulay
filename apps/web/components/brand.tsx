@@ -39,7 +39,7 @@ export function Wordmark({
   return (
     <Link
       href="/"
-      className={cn("group inline-flex items-center gap-3", className)}
+      className={cn("group inline-flex min-h-11 items-center gap-3 rounded-xl", className)}
       aria-label="Tuláy home"
     >
       <BrandMark />
@@ -48,7 +48,7 @@ export function Wordmark({
           Tuláy
         </span>
         {!compact ? (
-          <span className="mt-1 block text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+          <span className="mt-1 block text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             by TOOL.AI
           </span>
         ) : null}

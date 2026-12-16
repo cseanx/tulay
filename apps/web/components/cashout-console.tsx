@@ -9,11 +9,7 @@ import {
   CircleDollarSign,
   Clock,
   ExternalLink,
-  Globe2,
-  Layers,
   Link2,
-  QrCode,
-  ReceiptText,
   ScanLine,
   ShieldCheck,
   Smartphone,
@@ -328,20 +324,16 @@ export function CashoutConsole() {
     <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16">
       <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
         <div>
-          <Badge tone="info">
-            <Globe2 className="h-3.5 w-3.5" />
-            Recipient side · {config.rail}
-          </Badge>
-          <h1 className="mt-5 max-w-2xl font-serif text-4xl leading-tight tracking-[-0.03em] sm:text-5xl">
+          <h1 className="max-w-2xl font-serif text-3xl leading-tight tracking-[-0.03em] sm:text-4xl lg:text-5xl">
             Scan a QR. Settle locally.
           </h1>
           <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
-            Paste a national QR payload, lock a {config.currency} quote, and
+            Paste a national QR payload, preview a {config.currency} quote, and
             watch Gaian settle through on-chain Stellar. QR Ph is live; VietQR,
             PromptPay and Pix are ready corridors.
           </p>
         </div>
-        <div className="rounded-2xl border border-border bg-card/70 p-4 text-xs text-muted-foreground">
+        <div className="max-w-xs rounded-2xl bg-card/80 p-4 text-xs leading-5 text-muted-foreground">
           <p className="font-semibold text-foreground">
             {isDemo ? "SIMULATED SANDBOX" : "Live testnet"}
           </p>
@@ -365,7 +357,7 @@ export function CashoutConsole() {
               aria-pressed={active}
               onClick={() => selectCorridor(code)}
               className={cn(
-                "inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors",
+                "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-semibold transition-colors",
                 active
                   ? "border-primary bg-primary text-primary-foreground shadow-sm"
                   : "border-border bg-card text-foreground hover:border-primary/40 hover:bg-muted/50",
@@ -375,7 +367,7 @@ export function CashoutConsole() {
               {item.rail}
               <span
                 className={cn(
-                  "rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.08em]",
+                  "rounded-full px-2 py-0.5 text-[11px] font-bold uppercase leading-none tracking-[0.04em]",
                   active
                     ? "bg-white/15 text-primary-foreground"
                     : item.status === "LIVE"
@@ -391,7 +383,7 @@ export function CashoutConsole() {
       </div>
 
       <FlowSteps
-        className="mt-9"
+        className="mt-8"
         steps={[
           {
             label: "QR",
@@ -451,9 +443,9 @@ export function CashoutConsole() {
                   ? ` · treasury ${formatUsdc(tranche.treasuryUsdc)} USDC`
                   : ""}
               </p>
-              <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+              <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5">
-                  <Link2 className="h-3.5 w-3.5" />
+                  <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                   Fystack {shortAddress(tranche.fystackSettlementId ?? "—", 8)}
                 </span>
                 {tranche.explorerUrl ? (
@@ -461,28 +453,28 @@ export function CashoutConsole() {
                     href={tranche.explorerUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4"
+                    className="inline-flex min-h-10 items-center gap-1 font-medium text-foreground underline underline-offset-4"
                   >
-                    Release tx <ExternalLink className="h-3 w-3" />
+                    Release tx <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                   </a>
                 ) : (
                   <span>Release proof is simulated.</span>
                 )}
               </div>
               {tranche.cashout ? (
-                <p className="mt-4 rounded-xl border border-warning/20 bg-warning/5 p-3 text-xs leading-5 text-warning">
+                <p role="status" className="mt-4 rounded-xl bg-warning/10 p-3 text-xs leading-5 text-warning">
                   Already cashed out on{" "}
                   {formatDate(tranche.cashout.settledAt, config.timeZone)}.
                   Release another milestone to cash out again.
                 </p>
               ) : tranche.cashoutPending ? (
-                <p className="mt-4 rounded-xl border border-warning/20 bg-warning/5 p-3 text-xs leading-5 text-warning">
+                <p role="status" className="mt-4 rounded-xl bg-warning/10 p-3 text-xs leading-5 text-warning">
                   A cash-out for this tranche is already in progress or was
                   interrupted. Wait for it to finish before retrying; the route
                   will reject a second concurrent settlement.
                 </p>
               ) : (
-                <p className="mt-4 rounded-xl border border-success/20 bg-success/5 p-3 text-xs leading-5 text-success">
+                <p className="mt-4 rounded-xl bg-success/10 p-3 text-xs leading-5 text-success">
                   The amount below is pre-filled from this tranche. The route
                   rejects any settlement above the unlocked USDC.
                 </p>
@@ -491,17 +483,11 @@ export function CashoutConsole() {
           ) : null}
 
           <Card className="p-6 sm:p-7">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                  1 · The QR
-                </p>
-                <h2 className="mt-2 font-serif text-2xl">What did they scan?</h2>
-              </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent/10 text-accent">
-                <QrCode className="h-5 w-5" />
-              </span>
-            </div>
+            <h2 className="font-serif text-xl sm:text-2xl">What did they scan?</h2>
+            <p className="mt-2 max-w-[62ch] text-sm leading-6 text-muted-foreground">
+              Paste the national QR payload or scan it with the camera, then set
+              the {config.currency} amount to receive.
+            </p>
 
             <div className="mt-5 flex flex-wrap gap-2">
               {isDemo || corridor === "PH" ? (
@@ -522,7 +508,7 @@ export function CashoutConsole() {
                   {isDemo ? "Use demo payload" : "Use sample QR Ph payload"}
                 </Button>
               ) : (
-                <span className="inline-flex items-center rounded-full border border-border bg-background/60 px-3 py-1.5 text-[11px] text-muted-foreground">
+                <span className="inline-flex items-center rounded-full bg-background/70 px-3 py-1.5 text-xs text-muted-foreground">
                   Paste a real {config.rail} payload from the Gaian tenant.
                 </span>
               )}
@@ -531,8 +517,9 @@ export function CashoutConsole() {
                 size="sm"
                 variant="ghost"
                 onClick={() => setShowScanner((value) => !value)}
+                aria-expanded={showScanner}
               >
-                <ScanLine className="h-4 w-4" />
+                <ScanLine className="h-4 w-4" aria-hidden="true" />
                 {showScanner ? "Hide camera" : "Open camera"}
               </Button>
             </div>
@@ -561,7 +548,7 @@ export function CashoutConsole() {
                 }}
                 rows={4}
                 spellCheck={false}
-                className="w-full rounded-xl border border-border bg-white/70 px-3 py-3 font-mono text-[11px] leading-5 text-foreground outline-none focus:border-primary/40 focus:ring-4 focus:ring-primary/10"
+                className="w-full rounded-xl border border-border bg-card px-3.5 py-3 font-mono text-base leading-6 text-foreground outline-none focus:border-primary focus:ring-4 focus:ring-primary/15 sm:text-xs"
               />
             </Field>
 
@@ -582,7 +569,7 @@ export function CashoutConsole() {
                     }}
                     className="pr-14 font-mono"
                   />
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold uppercase text-muted-foreground">
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold uppercase text-muted-foreground">
                     {config.currency}
                   </span>
                 </div>
@@ -592,9 +579,10 @@ export function CashoutConsole() {
                 variant="secondary"
                 onClick={getQuote}
                 disabled={quoteLoading || payoutLoading}
+                aria-busy={quoteLoading}
               >
-                {quoteLoading ? <Spinner /> : <CircleDollarSign className="h-4 w-4" />}
-                Get quote
+                {quoteLoading ? <Spinner /> : <CircleDollarSign className="h-4 w-4" aria-hidden="true" />}
+                {quoteLoading ? "Getting quote…" : "Get quote"}
               </Button>
             </div>
 
@@ -613,8 +601,9 @@ export function CashoutConsole() {
                 Boolean(tranche?.cashoutPending) ||
                 Boolean(payout?.completed)
               }
+              aria-busy={payoutLoading}
             >
-              {payoutLoading ? <Spinner /> : <Banknote className="h-4 w-4" />}
+              {payoutLoading ? <Spinner /> : <Banknote className="h-4 w-4" aria-hidden="true" />}
               {payoutLoading
                 ? `Settling ${config.currency}…`
                 : payout?.completed
@@ -630,13 +619,13 @@ export function CashoutConsole() {
             </Button>
 
             {error ? (
-              <p className="mt-3 flex items-start gap-2 rounded-xl border border-danger/20 bg-danger/5 p-3 text-xs leading-5 text-danger">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <p role="alert" className="mt-3 flex items-start gap-2 rounded-xl bg-danger/10 p-3 text-xs leading-5 text-danger">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 {error}
               </p>
             ) : null}
             {notice ? (
-              <p className="mt-3 rounded-xl border border-info/20 bg-info/5 p-3 text-xs leading-5 text-info">
+              <p role="status" aria-live="polite" className="mt-3 rounded-xl bg-info/10 p-3 text-xs leading-5 text-info">
                 {notice}
               </p>
             ) : null}
@@ -646,15 +635,15 @@ export function CashoutConsole() {
             <Card className="p-6 sm:p-7">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                    Locked quote
-                  </p>
-                  <h2 className="mt-2 font-serif text-2xl">
+                  <h2 className="font-serif text-xl sm:text-2xl">
                     {formatLocalCurrency(
                       quote.fiatAmount,
                       quote.fiatCurrency,
                     )}
                   </h2>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Quote preview · {quote.qrInfo.beneficiaryName}
+                  </p>
                 </div>
                 {quoteExpired ? (
                   <Badge tone="warning">Expired</Badge>
@@ -666,7 +655,7 @@ export function CashoutConsole() {
                 )}
               </div>
 
-              <div className="mt-5 grid grid-cols-2 gap-4 rounded-2xl border border-border bg-background/60 p-4 sm:grid-cols-3">
+              <div className="mt-5 grid grid-cols-2 gap-4 rounded-2xl bg-background/60 p-4 sm:grid-cols-3">
                 <Stat
                   label="FX rate"
                   value={`${formatRate(quote.exchangeRate)} ${quote.fiatCurrency}`}
@@ -683,8 +672,8 @@ export function CashoutConsole() {
                 />
               </div>
 
-              <p className="mt-3 text-xs leading-5 text-muted-foreground">
-                Beneficiary: {quote.qrInfo.beneficiaryName}. Expires{" "}
+              <p className="mt-3 max-w-[64ch] text-xs leading-5 text-muted-foreground">
+                Expires{" "}
                 {formatDate(quote.expiresAt, corridorConfig(quote.corridor).timeZone)}.
                 {quoteExpired
                   ? " This preview has expired; request a fresh quote before cashing out."
@@ -704,23 +693,20 @@ export function CashoutConsole() {
 
         <div className="space-y-6">
           <Card className="p-6 sm:p-7">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                  Cash-out receipt
-                </p>
-                <h2 className="mt-2 font-serif text-2xl">
-                  {payout
-                    ? formatLocalCurrency(
-                        Number(payout.localAmount),
-                        payout.localCurrency,
-                      )
-                    : "Waiting for a QR"}
-                </h2>
-              </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-success/10 text-success">
-                <ReceiptText className="h-5 w-5" />
-              </span>
+            <div>
+              <h2 className="font-serif text-xl sm:text-2xl">
+                {payout
+                  ? formatLocalCurrency(
+                      Number(payout.localAmount),
+                      payout.localCurrency,
+                    )
+                  : "No cash-out yet"}
+              </h2>
+              <p className="mt-2 max-w-[60ch] text-sm leading-6 text-muted-foreground">
+                {payout
+                  ? "Settlement summary from the Gaian order."
+                  : "Get a quote, then cash out. The settled amount, FX rate, and timeline will appear here."}
+              </p>
             </div>
 
             {payout ? (
@@ -738,7 +724,7 @@ export function CashoutConsole() {
                   </Badge>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 rounded-2xl border border-border bg-background/60 p-4">
+                <div className="grid grid-cols-2 gap-4 rounded-2xl bg-background/60 p-4">
                   <Stat
                     label="Received"
                     value={formatLocalCurrency(
@@ -761,11 +747,12 @@ export function CashoutConsole() {
                   {payout.steps.map((step) => (
                     <div
                       key={step.key}
-                      className="flex items-center justify-between rounded-xl border border-border bg-card px-3 py-2.5"
+                      className="flex items-center justify-between rounded-xl bg-background/60 px-3 py-2.5"
                     >
                       <div className="flex items-center gap-2">
                         <span
-                          className={`flex h-6 w-6 items-center justify-center rounded-full text-[10px] ${
+                          aria-hidden="true"
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs ${
                             step.status === "done"
                               ? "bg-success text-white"
                               : step.status === "current"
@@ -780,25 +767,25 @@ export function CashoutConsole() {
                         </span>
                       </div>
                       {step.status === "current" ? (
-                        <Clock className="h-3.5 w-3.5 text-warning" />
+                        <Clock className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
                       ) : null}
                     </div>
                   ))}
                 </div>
 
-                <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                  <ShieldCheck className="h-4 w-4 text-success" />
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <ShieldCheck className="h-4 w-4 text-success" aria-hidden="true" />
                   Order {shortAddress(payout.orderId, 6)} ·{" "}
-                  {payout.simulated ? "No money moved" : "Sandbox settlement"}
+                  {payout.simulated ? "No money moved" : `Settled on ${config.rail}`}
                 </div>
               </div>
             ) : (
-              <div className="mt-5 rounded-2xl border border-dashed border-border bg-background/40 p-6 text-center">
-                <Smartphone className="mx-auto h-7 w-7 text-muted-foreground/60" />
+              <div className="mt-5 rounded-2xl bg-background/50 p-6 text-center">
+                <Smartphone className="mx-auto h-7 w-7 text-muted-foreground" aria-hidden="true" />
                 <p className="mt-3 text-sm font-medium text-foreground">
-                  The recipient sees this
+                  The recipient sees the settlement
                 </p>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                <p className="mx-auto mt-1 max-w-[46ch] text-xs leading-5 text-muted-foreground">
                   A {config.currency} amount, the FX rate, the {config.rail}{" "}
                   provider, and a settlement timeline. No seed phrase, no
                   exchange account.
@@ -809,20 +796,13 @@ export function CashoutConsole() {
 
           {receipt ? (
             <Card className="p-6 sm:p-7">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                    Unified proof
-                  </p>
-                  <h2 className="mt-2 font-serif text-2xl">
-                    {receipt.escrowId
-                      ? `Escrow ${shortAddress(receipt.escrowId, 8)}`
-                      : "Cash-out proof"}
-                  </h2>
-                </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                  <Layers className="h-5 w-5" />
-                </span>
+              <div>
+                <h2 className="font-serif text-xl sm:text-2xl">Unified proof</h2>
+                <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
+                  {receipt.escrowId
+                    ? `Escrow ${shortAddress(receipt.escrowId, 8)}`
+                    : "Standalone cash-out"}
+                </p>
               </div>
 
               <div className="mt-4 space-y-2">
@@ -862,15 +842,15 @@ export function CashoutConsole() {
                 <ReceiptRow label="Oracle" value={receipt.oracleSource} />
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center gap-3 text-[11px]">
+              <div className="mt-4 flex flex-wrap items-center gap-3 text-xs">
                 {receipt.stellarExpertUrl ? (
                   <a
                     href={receipt.stellarExpertUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4"
+                    className="inline-flex min-h-11 items-center gap-1 font-medium text-foreground underline underline-offset-4"
                   >
-                    Stellar Expert <ExternalLink className="h-3 w-3" />
+                    Stellar Expert <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                   </a>
                 ) : (
                   <span className="text-muted-foreground">
@@ -878,7 +858,7 @@ export function CashoutConsole() {
                   </span>
                 )}
                 {receipt.gaian.txHash ? (
-                  <span className="font-mono text-[10px] text-muted-foreground">
+                  <span className="break-all font-mono text-xs text-muted-foreground">
                     Gaian tx {shortAddress(receipt.gaian.txHash, 8)}
                   </span>
                 ) : null}
@@ -887,7 +867,7 @@ export function CashoutConsole() {
               {receiptWarning ? (
                 <p
                   role="alert"
-                  className="mt-3 rounded-xl border border-warning/20 bg-warning/5 p-3 text-xs leading-5 text-warning"
+                  className="mt-3 rounded-xl bg-warning/10 p-3 text-xs leading-5 text-warning"
                 >
                   {receiptWarning}
                 </p>
@@ -902,34 +882,32 @@ export function CashoutConsole() {
             </Card>
           ) : null}
 
-          <div className="rounded-2xl border border-border bg-card/50 p-5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              How the money moves
-            </p>
-            <div className="mt-3 space-y-3 text-xs leading-5 text-muted-foreground">
-              <p className="flex gap-2">
-                <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+          <Card className="p-5">
+            <h2 className="font-serif text-xl">How the money moves</h2>
+            <div className="mt-3 space-y-3 text-sm leading-6 text-muted-foreground">
+              <p className="flex gap-2.5">
+                <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
                 Gaian quotes {config.currency} for the {config.rail} payload,
-                then places an on-chain Stellar order. The quote is single-use
-                and expires in about 120 seconds.
+                then places an on-chain Stellar order. Quotes are single-use and
+                expire in about 120 seconds.
               </p>
-              <p className="flex gap-2">
-                <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+              <p className="flex gap-2.5">
+                <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
                 Tuláy pays USDC to Gaian’s shared Stellar deposit address,
                 verifies the memo, and Gaian settles {config.currency} to the
                 QR.
               </p>
-              <p className="flex gap-2">
-                <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
+              <p className="flex gap-2.5">
+                <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
                 A simulated result is marked “SIMULATED SANDBOX” and never
                 presented as a live payout.
               </p>
             </div>
-          </div>
+          </Card>
 
           <Divider />
 
-          <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
             {[
               {
                 label: "QR payload ready",
@@ -944,15 +922,9 @@ export function CashoutConsole() {
                 ? [{ label: "Tranche linked", done: Boolean(tranche) }]
                 : []),
             ].map((item) => (
-              <span
-                key={item.label}
-                className={cn(
-                  "inline-flex items-center gap-2",
-                  !item.done && "text-muted-foreground/60",
-                )}
-              >
+              <span key={item.label} className="inline-flex items-center gap-2">
                 {item.done ? (
-                  <CheckCircle2 className="h-4 w-4 text-success" />
+                  <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
                 ) : (
                   <span
                     aria-hidden="true"
@@ -971,9 +943,9 @@ export function CashoutConsole() {
 
 function ReceiptRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-start justify-between gap-4 rounded-xl border border-border bg-background/50 px-3 py-2 text-[11px]">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="max-w-[60%] break-words text-right font-mono text-[10px] text-foreground">
+    <div className="flex items-start justify-between gap-4 rounded-xl bg-background/60 px-3 py-2.5 text-xs">
+      <span className="shrink-0 text-muted-foreground">{label}</span>
+      <span className="max-w-[62%] break-words text-right font-mono text-xs text-foreground">
         {value}
       </span>
     </div>

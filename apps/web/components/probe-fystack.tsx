@@ -64,20 +64,22 @@ export function ProbeFystack() {
     <Card className="p-6 sm:p-7">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            Fystack MPC probe
-          </p>
-          <h2 className="mt-2 font-serif text-2xl">
+          <h2 className="font-serif text-xl sm:text-2xl">
             Check the Stellar treasury wallet
           </h2>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
+          <p className="mt-2 max-w-[62ch] text-sm leading-6 text-muted-foreground">
             The sandbox MPC wallet holds Stellar XLM and USDC and received a
             live escrow release. Run the probe to verify the configured wallet
             and its Stellar assets.
           </p>
         </div>
-        <Button onClick={runProbe} disabled={loading} variant="secondary">
-          {loading ? <Spinner /> : <FlaskConical className="h-4 w-4" />}
+        <Button
+          onClick={runProbe}
+          disabled={loading}
+          variant="secondary"
+          aria-busy={loading}
+        >
+          {loading ? <Spinner /> : <FlaskConical className="h-4 w-4" aria-hidden="true" />}
           {loading ? "Probing…" : "Run probe"}
         </Button>
       </div>
@@ -85,9 +87,9 @@ export function ProbeFystack() {
       {error ? (
         <p
           role="alert"
-          className="mt-4 flex items-start gap-2 rounded-xl border border-danger/20 bg-danger/5 p-3 text-xs leading-5 text-danger"
+          className="mt-4 flex items-start gap-2 rounded-xl bg-danger/10 p-3 text-xs leading-5 text-danger"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           {error}
         </p>
       ) : null}
@@ -104,15 +106,15 @@ export function ProbeFystack() {
               {result.supported ? "Stellar asset found" : "No Stellar asset found"}
             </Badge>
             {result.simulated ? <Badge tone="warning">Simulated probe</Badge> : null}
-            <span className="font-mono text-[10px] text-muted-foreground">
+            <span className="break-all font-mono text-xs text-muted-foreground">
               {result.walletId}
             </span>
           </div>
 
-          <p className="rounded-xl border border-border bg-background/60 p-3 text-xs leading-5 text-muted-foreground">
+          <p className="max-w-[72ch] rounded-xl bg-background/60 p-3 text-xs leading-5 text-muted-foreground">
             {result.evidence}
           </p>
-          <p className="rounded-xl border border-warning/20 bg-warning/5 p-3 text-xs leading-5 text-warning">
+          <p className="max-w-[72ch] rounded-xl bg-warning/10 p-3 text-xs leading-5 text-warning">
             {result.recommendation}
           </p>
 
@@ -123,18 +125,18 @@ export function ProbeFystack() {
                 {result.assets.map((asset) => (
                   <div
                     key={`${asset.symbol}-${asset.network}`}
-                    className="rounded-xl border border-border bg-card p-3"
+                    className="rounded-xl bg-background/60 p-3"
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-3">
                       <span className="text-sm font-semibold">{asset.symbol}</span>
                       <Badge tone={asset.isEvm ? "neutral" : "info"}>
                         {asset.isEvm ? "EVM" : "Non-EVM"}
                       </Badge>
                     </div>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       {asset.network} · {asset.addressType}
                     </p>
-                    <p className="mt-2 break-all font-mono text-[10px] text-muted-foreground">
+                    <p className="mt-2 break-all font-mono text-xs text-muted-foreground">
                       {asset.depositAddress}
                     </p>
                   </div>

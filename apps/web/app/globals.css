@@ -1,22 +1,22 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f7f2e8;
+  --background: #f8f7f3;
   --foreground: #102a2a;
   --card: #fffdf9;
   --card-foreground: #102a2a;
-  --muted: #e9e1d3;
-  --muted-foreground: #62736e;
-  --border: #d9cfbf;
+  --muted: #ebe7df;
+  --muted-foreground: #4d5e59;
+  --border: #d9d4c8;
   --primary: #0e4f48;
   --primary-foreground: #fffdf9;
-  --accent: #e4684a;
+  --accent: #c24328;
   --accent-foreground: #fffdf9;
-  --gold: #c8953d;
-  --success: #2f7d5d;
-  --warning: #b7791f;
-  --danger: #b34233;
-  --info: #2e6f8e;
+  --gold: #8a6518;
+  --success: #236b4e;
+  --warning: #8a5810;
+  --danger: #a63a2c;
+  --info: #235e7a;
   --radius: 1.5rem;
   --font-sans: "DM Sans", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont,
     sans-serif;
@@ -50,19 +50,42 @@
 html {
   color-scheme: light;
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   background:
-    radial-gradient(circle at 12% -10%, rgba(228, 104, 74, 0.12), transparent 34rem),
-    radial-gradient(circle at 88% 0%, rgba(14, 79, 72, 0.12), transparent 30rem),
+    radial-gradient(circle at 12% -10%, rgba(194, 67, 40, 0.07), transparent 34rem),
+    radial-gradient(circle at 88% 0%, rgba(14, 79, 72, 0.08), transparent 30rem),
     var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
 }
 
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
 ::selection {
-  background: rgba(228, 104, 74, 0.22);
+  background: rgba(194, 67, 40, 0.22);
+}
+
+:where(a, summary, button):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+input,
+textarea,
+select {
+  caret-color: var(--primary);
+  accent-color: var(--primary);
 }
 
 .font-serif {
@@ -105,7 +128,9 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-drift {
+  .animate-drift,
+  .animate-ping,
+  .animate-pulse {
     animation: none;
   }
   html {

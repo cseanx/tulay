@@ -108,17 +108,16 @@ export default function StatusPage() {
     <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16">
       <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
         <div>
-          <Badge tone="info">Build status</Badge>
-          <h1 className="mt-5 max-w-2xl font-serif text-4xl leading-tight tracking-[-0.03em] sm:text-5xl">
+          <h1 className="max-w-2xl font-serif text-3xl leading-tight tracking-[-0.03em] sm:text-4xl lg:text-5xl">
             What is live, what is simulated.
           </h1>
-          <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
+          <p className="mt-4 max-w-[62ch] text-sm leading-6 text-muted-foreground">
             The contract is real and tested. The external rails are wired behind
             server-only adapters and clearly labelled fallbacks. This page is
             the honest map for the live testnet stage demo.
           </p>
         </div>
-        <div className="rounded-2xl border border-border bg-card/70 p-4 text-xs text-muted-foreground">
+        <div className="max-w-xs rounded-2xl border border-border bg-card/70 p-4 text-xs leading-5 text-muted-foreground">
           <p className="inline-flex items-center gap-2 font-semibold text-foreground">
             <StatusDot tone={env.demoMode ? "warning" : "success"} pulse />
             {env.demoMode ? "Demo mode" : "Live mode"}
@@ -136,13 +135,21 @@ export default function StatusPage() {
 
       <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="p-5">
-          <Stat label="Network" value={`Stellar ${env.stellar.network}`} detail={env.stellar.rpcUrl} />
+          <Stat
+            label="Network"
+            value={`Stellar ${env.stellar.network}`}
+            detail={<span className="break-all">{env.stellar.rpcUrl}</span>}
+          />
         </Card>
         <Card className="p-5">
           <Stat
             label="TulayBridge"
             value={env.stellar.bridgeContractId ? "Configured" : "Pending deploy"}
-            detail={env.stellar.bridgeContractId || "Run stellar contract deploy"}
+            detail={
+              <span className="break-all font-mono">
+                {env.stellar.bridgeContractId || "Run stellar contract deploy"}
+              </span>
+            }
           />
         </Card>
         <Card className="p-5">
@@ -169,7 +176,7 @@ export default function StatusPage() {
                 <p className="text-sm font-semibold text-foreground">
                   {integration.name}
                 </p>
-                <p className="mt-1 text-[11px] text-muted-foreground">
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
                   {integration.detail}
                 </p>
               </div>
@@ -177,7 +184,7 @@ export default function StatusPage() {
                 {integration.state}
               </Badge>
             </div>
-            <p className="mt-4 text-xs leading-5 text-muted-foreground">
+            <p className="mt-4 max-w-[48ch] text-xs leading-5 text-muted-foreground">
               {integration.note}
             </p>
           </Card>
@@ -191,8 +198,7 @@ export default function StatusPage() {
       <section className="mt-12">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
-            <Badge tone="warning">Readiness</Badge>
-            <h2 className="mt-4 font-serif text-3xl tracking-[-0.02em]">
+            <h2 className="font-serif text-3xl tracking-[-0.02em]">
               What is ready for the live stage.
             </h2>
           </div>
@@ -215,7 +221,7 @@ export default function StatusPage() {
                 </p>
                 <Badge tone={gate.tone}>{gate.label}</Badge>
               </div>
-              <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              <p className="mt-2 max-w-[52ch] text-xs leading-5 text-muted-foreground">
                 {gate.detail}
               </p>
             </div>
@@ -224,29 +230,29 @@ export default function StatusPage() {
       </section>
 
       <section className="mt-10 grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
-        <div className="rounded-2xl border border-danger/20 bg-danger/5 p-6">
-          <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-danger">
-            <CalendarClock className="h-4 w-4" />
+        <div className="rounded-2xl border border-danger/25 bg-danger/5 p-6">
+          <h2 className="flex items-center gap-2 font-serif text-xl text-foreground">
+            <CalendarClock className="h-4 w-4 text-danger" aria-hidden="true" />
             Deadline check
-          </p>
-          <p className="mt-3 text-sm leading-6 text-muted-foreground">
+          </h2>
+          <p className="mt-3 max-w-[62ch] text-sm leading-6 text-muted-foreground">
             The Rise In page says submissions close{" "}
             <strong className="text-foreground">December 20</strong>. The
             rebuilt PDF says “Dec 21, 10:59 AM PHT”. Treat December 20 as the
             hard deadline and submit a day early; the PDF buffer is not worth
             the risk.
           </p>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          <p className="mt-2 max-w-[62ch] text-sm leading-6 text-muted-foreground">
             Before Demo Day, confirm both Stellar Passport builder profiles
             with GitHub connected and the public repo linked.
           </p>
         </div>
-        <div className="rounded-2xl border border-success/20 bg-success/5 p-6">
-          <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-success">
-            <ShieldCheck className="h-4 w-4" />
+        <div className="rounded-2xl border border-success/25 bg-success/10 p-6">
+          <h2 className="flex items-center gap-2 font-serif text-xl text-foreground">
+            <ShieldCheck className="h-4 w-4 text-success" aria-hidden="true" />
             Safety rule
-          </p>
-          <p className="mt-3 text-sm leading-6 text-muted-foreground">
+          </h2>
+          <p className="mt-3 max-w-[62ch] text-sm leading-6 text-muted-foreground">
             If a live rail is unavailable, the app returns a deterministic
             fixture tagged{" "}
             <span className="font-mono text-xs">SIMULATED SANDBOX</span> and
@@ -261,8 +267,8 @@ export default function StatusPage() {
         <span>
           Built for Stellar Build Your Bridge 2026 · Payments &amp; Remittances
         </span>
-        <Link href="/send" className="inline-flex items-center gap-1 font-medium text-foreground hover:underline">
-          Open the sender demo <ArrowRight className="h-3.5 w-3.5" />
+        <Link href="/send" className="inline-flex min-h-11 items-center gap-1 font-medium text-foreground hover:underline">
+          Open the sender demo <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       </div>
     </div>

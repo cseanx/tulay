@@ -14,11 +14,28 @@ type AccessState = {
 };
 
 export function StageAccessGate() {
-  const [state, setState] = useState<AccessState | null>(null);
+  const [state, setState] = useState<AccessState | null>(
+    isDemo ? null : { required: true, configured: true, authorized: false },
+  );
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !submitting) {
+        setOpen(false);
+        setCode("");
+        setError(null);
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, submitting]);
 
   useEffect(() => {
     if (isDemo) return;
@@ -50,8 +67,8 @@ export function StageAccessGate() {
 
   if (!state.required) {
     return (
-      <span className="hidden items-center gap-1.5 text-[11px] font-medium text-success sm:inline-flex">
-        <ShieldCheck className="h-3.5 w-3.5" />
+      <span className="hidden items-center gap-1.5 text-xs font-medium text-success sm:inline-flex">
+        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
         Open demo
       </span>
     );
@@ -60,10 +77,10 @@ export function StageAccessGate() {
   if (state.authorized) {
     return (
       <span
-        className="hidden items-center gap-1.5 text-[11px] font-medium text-success sm:inline-flex"
+        className="hidden items-center gap-1.5 text-xs font-medium text-success sm:inline-flex"
         title="This browser is unlocked for live testnet actions"
       >
-        <ShieldCheck className="h-3.5 w-3.5" />
+        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
         Live unlocked
       </span>
     );
@@ -112,12 +129,13 @@ export function StageAccessGate() {
         }}
         aria-haspopup="dialog"
       >
-        <LockKeyhole className="h-3.5 w-3.5" />
-        Unlock live
+        <LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />
+        <span className="sm:hidden">Unlock</span>
+        <span className="hidden sm:inline">Unlock live</span>
       </Button>
 
       {open ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#102a2a]/35 p-5 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#102a2a]/45 p-5">
           <div
             role="dialog"
             aria-modal="true"
@@ -126,7 +144,7 @@ export function StageAccessGate() {
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                   Live testnet mode
                 </p>
                 <h2 id="stage-access-title" className="mt-2 font-serif text-2xl">
@@ -156,7 +174,7 @@ export function StageAccessGate() {
             ) : (
               <form className="mt-4 space-y-3" onSubmit={unlock}>
                 <label className="block space-y-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                  <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                     Stage access code
                   </span>
                   <input
@@ -166,7 +184,8 @@ export function StageAccessGate() {
                     autoComplete="off"
                     autoFocus
                     required
-                    className="h-11 w-full rounded-xl border border-border bg-white/70 px-3 text-sm text-foreground outline-none focus:border-primary/40 focus:ring-4 focus:ring-primary/10"
+                    aria-label="Stage access code"
+                    className="h-11 w-full rounded-xl border border-border bg-card px-3.5 text-base text-foreground outline-none focus:border-primary focus:ring-4 focus:ring-primary/15 sm:text-sm"
                   />
                 </label>
 
