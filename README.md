@@ -139,7 +139,7 @@ flowchart LR
 ### The three previously disconnected edges are now wired
 
 1. **Escrow creation → on-chain receipt.** `POST /api/remittance/create-escrow` calls `createEscrow()` and then `recordEscrowReceipt()` in `lib/stellar.ts`. The latter invokes `TulayBridge.lock_and_record`, which reads Reflector, stores the receipt, emits `tulay_lck` and returns a Stellar Expert link. With no funded signer, it returns deterministic `sim_...` metadata and never fabricates an explorer link.
-2. **Milestone release → Fystack custody.** `POST /api/remittance/release` signs/submits the Trustless Work release when the platform signer is present, then calls `recordFystackSettlement()`. That reads the MPC wallet’s Stellar USDC balance from Horizon and records a deterministic `fst_...` settlement ID plus `MPC_VERIFIED` / `LIQUIDITY_SHORTFALL` / `SIMULATED SANDBOX`.
+2. **Milestone release → Fystack custody.** `POST /api/remittance/release` approves the milestone when needed, signs/submits the Trustless Work release when the platform signer is present, then calls `recordFystackSettlement()`. That reads the MPC wallet’s Stellar USDC balance from Horizon and records a deterministic `fst_...` settlement ID plus `MPC_VERIFIED` / `LIQUIDITY_SHORTFALL` / `SIMULATED SANDBOX`.
 3. **Released tranche → cash-out → unified receipt.** The release is stored under `escrowId:milestoneIndex`. The sender console offers “Cash out this tranche”, which opens `/cashout?escrowId=...&milestone=...`. `POST /api/remittance/settle-qr` verifies and consumes that tranche, then `lib/receipts.ts` joins `get_receipt`, the Reflector tick, the Fystack settlement ID and the Gaian payment into one proof. A second cash-out of the same tranche returns `409 TRANCH_ALREADY_CASHED_OUT`.
 
 > **Durable stage store:** the tranche store persists to `apps/web/.data/settlement-store.json` (override with `TULAY_STATE_FILE`) so releases and receipts survive restarts on a single Node process. A cash-out reserves the tranche before any order is placed, and the reservation is cleared on failure. In production this would move to Redis/Postgres for multi-instance hosting. The on-chain receipt itself is permanent.
@@ -210,6 +210,24 @@ The live V2 escrow used the platform `G...` as approver/releaseSigner, a funded 
 | App-route payment tx | [`ec5cca13…da1373`](https://stellar.expert/explorer/testnet/tx/ec5cca130498fcc7e0c89581c40c1385298e530d9278eaa38b768bd655da1373) · `ok: true`, `simulated: false`, status `completed` |
 
 The payment was signed by the platform `G...`, submitted to Horizon, verified by Gaian and settled to the QR’s PHP beneficiary. **No prefund was used.** The app route runs the same flow: `parseQr` → `quote(chainId 148)` → `placeOrder` → sign → submit → `verifyOrder` → poll.
+
+### Live stage lifecycle proof — 16 Dec 2026
+
+One complete live-testnet run through the app API routes with `TULAY_DEMO=0`, stage access unlocked, and every integration reporting `live`: escrow created and funded, on-chain receipt recorded, milestone approved and released, Fystack custody verified, Gaian QR Ph payout settled, unified receipt returned, and a second cash-out rejected with `409 TRANCH_ALREADY_CASHED_OUT`.
+
+| Item | Value |
+|---|---|
+| Escrow | `stage-live-smoke-1797428789808` · [`CAKOLBF3EVVUJB7GJGJWPHE6F5KW2NALMJ25BM7VKTS6U7BE6SKF4BNE`](https://stellar.expert/explorer/testnet/contract/CAKOLBF3EVVUJB7GJGJWPHE6F5KW2NALMJ25BM7VKTS6U7BE6SKF4BNE) |
+| Deploy tx | [`d44b5abd…d8d431`](https://stellar.expert/explorer/testnet/tx/d44b5abd7f75cf9fa8bf61bfb07cb4c92ed2863ecb9ea2675823ec50b1d8d431) |
+| Fund 2 USDC tx | [`2572e0db…9d6fcf`](https://stellar.expert/explorer/testnet/tx/2572e0db90c3b562a941a5cd61bde9c761bb79d8e6849616688204de659d6fcf) |
+| TulayBridge receipt tx | [`3141860a…55798b`](https://stellar.expert/explorer/testnet/tx/3141860aa4113aaef91289545fd1d003e1b5843d0e88b54cbfed49eb9255798b) · oracle `99978172545567` @ 14 decimals · ledger `6281030` |
+| Release milestone 1 tx | [`039f3abf…20d7db`](https://stellar.expert/explorer/testnet/tx/039f3abf5ee9cd01611560a75315fade0eeceb370dc200393b432e446720d7db) · receipt `fst_c3dd3ab417ab86c4d4c51e76` · `MPC_VERIFIED` · treasury `9.97 USDC` |
+| Gaian quote / order | ₱100 → **1.8086311 USDC** · order `73a0aa3d-559f-45af-a128-557583e5bfa1` |
+| Gaian payment tx | [`39d3cb58…220f4d`](https://stellar.expert/explorer/testnet/tx/39d3cb587bd1acc8c772187d649fffdbb0be172df071299f6d98134e72220f4d) · payout `COMPLETED` |
+| Duplicate cash-out | `409 TRANCH_ALREADY_CASHED_OUT` |
+| Balances after run | Platform `48.4196024 USDC` · recipient `11.964 USDC` · Fystack MPC `9.97 USDC` |
+
+The live release route approves the milestone with Trustless Work when needed, then releases it in the same request; the escrow payload omits fields the V2 beta API rejects. The real run moved 2 USDC into escrow and 1.8086311 USDC to Gaian, so later balances differ from the historical 100 USDC reconciliation below.
 
 ### Multi-corridor sandbox proof
 
