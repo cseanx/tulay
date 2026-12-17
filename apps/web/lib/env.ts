@@ -35,6 +35,8 @@ const smartAccountRelayerUrl = read(
 const platformSecret = read("STELLAR_PLATFORM_SECRET");
 let platformAddress = read("STELLAR_PLATFORM_ADDRESS");
 
+const sessionTtlDaysRaw = Number(read("AUTH_SESSION_TTL_DAYS", "7"));
+
 if (!platformAddress && platformSecret) {
   try {
     platformAddress = Keypair.fromSecret(platformSecret).publicKey();
@@ -48,6 +50,16 @@ export const env = {
   database: {
     url: read("DATABASE_URL"),
     directUrl: read("DATABASE_URL_UNPOOLED"),
+  },
+  auth: {
+    // Stable public origin for WebAuthn verification. When empty, the request
+    // origin is used (fine for localhost; set this in production).
+    origin: read("AUTH_ORIGIN"),
+    rpId: read("NEXT_PUBLIC_SMART_ACCOUNT_RP_ID"),
+    sessionTtlDays:
+      Number.isFinite(sessionTtlDaysRaw) && sessionTtlDaysRaw > 0 && sessionTtlDaysRaw <= 90
+        ? sessionTtlDaysRaw
+        : 7,
   },
   stellar: {
     network: isTestnet ? "testnet" : "public",
