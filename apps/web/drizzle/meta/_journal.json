@@ -8,6 +8,13 @@
       "when": 1797440193045,
       "tag": "0000_wise_juggernaut",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797496355872,
+      "tag": "0001_futuristic_slyde",
+      "breakpoints": true
     }
   ]
 }

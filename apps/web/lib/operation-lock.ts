@@ -1,30 +1,47 @@
 import "server-only";
 
-const globalForLocks = globalThis as typeof globalThis & {
-  __tulayOperationLocks?: Map<string, number>;
-};
+import { randomUUID } from "node:crypto";
 
-const locks: Map<string, number> = (globalForLocks.__tulayOperationLocks ??=
-  new Map());
+import { and, eq, lt } from "drizzle-orm";
+
+import { getDb } from "./db";
+import { operationLocks } from "./db/schema";
 
 const DEFAULT_LOCK_TTL_MS = 5 * 60 * 1000;
 
 /**
- * Best-effort in-process lock for non-idempotent partner calls. Requests are
- * short-lived and the app is expected to run as a single Node process; stale
- * locks expire so a crashed call cannot block the demo forever.
+ * Acquires a cross-instance operation lock backed by Neon Postgres.
+ *
+ * The conditional upsert is the lock: only one caller can claim an absent or
+ * expired key, and a stale lock from a crashed request expires on its own.
+ * Returns an owner token to pass back to {@link releaseOperationLock}.
  */
-export function acquireOperationLock(
+export async function acquireOperationLock(
   key: string,
   ttlMs = DEFAULT_LOCK_TTL_MS,
-): boolean {
-  const now = Date.now();
-  const existing = locks.get(key);
-  if (existing !== undefined && now - existing < ttlMs) return false;
-  locks.set(key, now);
-  return true;
+): Promise<string | null> {
+  const token = randomUUID();
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + ttlMs);
+
+  const rows = await getDb()
+    .insert(operationLocks)
+    .values({ key, token, expiresAt, createdAt: now })
+    .onConflictDoUpdate({
+      target: operationLocks.key,
+      set: { token, expiresAt, createdAt: now },
+      setWhere: lt(operationLocks.expiresAt, now),
+    })
+    .returning({ token: operationLocks.token });
+
+  return rows[0]?.token === token ? token : null;
 }
 
-export function releaseOperationLock(key: string): void {
-  locks.delete(key);
+export async function releaseOperationLock(
+  key: string,
+  token: string,
+): Promise<void> {
+  await getDb()
+    .delete(operationLocks)
+    .where(and(eq(operationLocks.key, key), eq(operationLocks.token, token)));
 }

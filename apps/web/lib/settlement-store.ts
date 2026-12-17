@@ -2,10 +2,10 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lt, or } from "drizzle-orm";
 
 import { getDb } from "./db";
-import { escrowReceipts, releasedTranches } from "./db/schema";
+import { cashouts, escrowReceipts, releasedTranches } from "./db/schema";
 import type { CorridorCode, FiatCurrency } from "./format";
 import type { ReleasedTranche } from "./types";
 
@@ -179,23 +179,33 @@ export type TrancheReservationResult =
   | { ok: true; tranche: ReleasedTranche }
   | { ok: false; reason: "not_found" | "already_cashed_out" | "pending" };
 
+/** How long one request may hold a cash-out reservation before it is stale. */
+export const CASHOUT_RESERVATION_TTL_MS = 10 * 60 * 1000;
+
 /**
  * Atomically claims an open tranche for one in-flight cash-out. The SQL
- * conditional update is the lock: concurrent requests cannot both reserve it.
+ * conditional update is the lock: concurrent requests cannot both reserve it,
+ * and a reservation abandoned by a crashed request is reclaimed after its TTL.
  */
 export async function reserveTrancheCashout(
   escrowId: string,
   milestoneIndex: number,
 ): Promise<TrancheReservationResult> {
+  const now = new Date();
+  const staleBefore = new Date(now.getTime() - CASHOUT_RESERVATION_TTL_MS);
+
   const updated = await getDb()
     .update(releasedTranches)
-    .set({ cashoutPendingStartedAt: new Date() })
+    .set({ cashoutPendingStartedAt: now })
     .where(
       and(
         eq(releasedTranches.escrowId, escrowId),
         eq(releasedTranches.milestoneIndex, milestoneIndex),
         isNull(releasedTranches.cashoutOrderId),
-        isNull(releasedTranches.cashoutPendingStartedAt),
+        or(
+          isNull(releasedTranches.cashoutPendingStartedAt),
+          lt(releasedTranches.cashoutPendingStartedAt, staleBefore),
+        ),
       ),
     )
     .returning();
@@ -254,9 +264,52 @@ export async function markTrancheCashedOut(
   return rows[0] ? rowToTranche(rows[0]) : null;
 }
 
+export async function recordCashout(input: {
+  escrowId: string;
+  milestoneIndex: number;
+  orderId: string;
+  quoteId?: string | null;
+  localAmount: string;
+  localCurrency: string;
+  fxRate: string;
+  settlementUsdc: number;
+  gaianTxHash?: string | null;
+  status?: string;
+}): Promise<void> {
+  const values = {
+    escrowId: input.escrowId,
+    milestoneIndex: input.milestoneIndex,
+    orderId: input.orderId,
+    quoteId: input.quoteId ?? null,
+    localAmount: input.localAmount,
+    localCurrency: input.localCurrency,
+    fxRate: input.fxRate,
+    settlementUsdc: String(input.settlementUsdc),
+    gaianTxHash: input.gaianTxHash ?? null,
+    status: input.status ?? "completed",
+  };
+
+  await getDb()
+    .insert(cashouts)
+    .values(values)
+    .onConflictDoUpdate({
+      target: cashouts.orderId,
+      set: {
+        quoteId: values.quoteId,
+        localAmount: values.localAmount,
+        localCurrency: values.localCurrency,
+        fxRate: values.fxRate,
+        settlementUsdc: values.settlementUsdc,
+        gaianTxHash: values.gaianTxHash,
+        status: values.status,
+      },
+    });
+}
+
 /** Test helper; not exposed over HTTP. */
 export async function resetSettlementStore(): Promise<void> {
   const db = getDb();
   await db.delete(releasedTranches);
+  await db.delete(cashouts);
   await db.delete(escrowReceipts);
 }
