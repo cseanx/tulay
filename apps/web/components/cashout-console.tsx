@@ -117,6 +117,12 @@ export function CashoutConsole() {
         const response = await fetch(
           `/api/remittance/release?escrowId=${encodeURIComponent(escrowId)}`,
         );
+        if (response.status === 401) {
+          window.location.href = `/sign-in?next=${encodeURIComponent(
+            window.location.pathname + window.location.search,
+          )}`;
+          return;
+        }
         const payload = (await response.json()) as {
           tranches?: ReleasedTranche[];
         };
@@ -212,6 +218,12 @@ export function CashoutConsole() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ qrString, amountLocal, country: corridor }),
       });
+      if (response.status === 401) {
+        window.location.href = `/sign-in?next=${encodeURIComponent(
+          window.location.pathname + window.location.search,
+        )}`;
+        return;
+      }
       const payload = (await response.json()) as {
         ok?: boolean;
         quote?: QuoteView;
@@ -259,6 +271,12 @@ export function CashoutConsole() {
           waitForCompletion: true,
         }),
       });
+      if (response.status === 401) {
+        window.location.href = `/sign-in?next=${encodeURIComponent(
+          window.location.pathname + window.location.search,
+        )}`;
+        return;
+      }
       const payload = (await response.json()) as {
         ok?: boolean;
         payout?: PayoutView;

@@ -151,6 +151,11 @@ export type UnifiedReceipt = {
   generatedAt: string;
 };
 
+export type SavedEscrow = {
+  escrow: EscrowView;
+  released: number[];
+};
+
 export type IntegrationState = "live" | "unconfigured";
 
 export type IntegrationHealth = {

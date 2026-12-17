@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Wordmark } from "@/components/brand";
+import { HeaderAccount } from "@/components/header-account";
 import { MobileNav } from "@/components/mobile-nav";
 import { Badge } from "@/components/ui";
 
@@ -41,9 +42,10 @@ export function SiteHeader() {
           <span className="hidden lg:inline-flex">
             <LiveBadge />
           </span>
+          <HeaderAccount />
           <Link
             href="/send"
-            className="hidden h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 sm:inline-flex"
+            className="hidden h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 lg:inline-flex"
           >
             Open app
           </Link>

@@ -28,10 +28,14 @@ import {
   shortAddress,
   type CorridorCode,
 } from "@/lib/format";
-import type { EscrowView, MilestoneInput, ReceiptView } from "@/lib/types";
+import { signOut } from "@/lib/passkey-client";
+import type {
+  EscrowView,
+  MilestoneInput,
+  ReceiptView,
+  SavedEscrow,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-type WalletState = "disconnected" | "connecting" | "connected";
 
 type EscrowPreset = {
   key: string;
@@ -91,27 +95,52 @@ function apiErrorMessage(
   return [payload.error, payload.hint].filter(Boolean).join(" — ") || fallback;
 }
 
-export function SenderConsole() {
-  const [walletState, setWalletState] = useState<WalletState>("disconnected");
-  const [sender, setSender] = useState("");
-  const [walletError, setWalletError] = useState<string | null>(null);
+export function SenderConsole({
+  user,
+  initialEscrows = [],
+  initialReceipt = null,
+}: {
+  user: { displayName: string; smartAccountId: string };
+  initialEscrows?: SavedEscrow[];
+  initialReceipt?: ReceiptView | null;
+}) {
+  const sender = user.smartAccountId;
+  const [savedEscrows, setSavedEscrows] =
+    useState<SavedEscrow[]>(initialEscrows);
+  const [signingOut, setSigningOut] = useState(false);
 
   const [recipientName, setRecipientName] = useState("Maria Santos");
   const [recipientAddress, setRecipientAddress] = useState(DEFAULT_RECIPIENT_ADDRESS);
-  const [title, setTitle] = useState(ESCROW_PRESETS[0].title);
-  const [description, setDescription] = useState(ESCROW_PRESETS[0].description);
-  const [payoutCorridor, setPayoutCorridor] = useState<CorridorCode>("PH");
-  const [milestones, setMilestones] = useState<MilestoneInput[]>(() =>
-    presetMilestones(ESCROW_PRESETS[0]),
+  const [title, setTitle] = useState(
+    initialEscrows[0]?.escrow.title ?? ESCROW_PRESETS[0].title,
   );
+  const [description, setDescription] = useState(
+    initialEscrows[0]?.escrow.description ?? ESCROW_PRESETS[0].description,
+  );
+  const [payoutCorridor, setPayoutCorridor] = useState<CorridorCode>(
+    initialEscrows[0]?.escrow.corridor ?? "PH",
+  );
+  const [milestones, setMilestones] = useState<MilestoneInput[]>(() => {
+    const initial = initialEscrows[0]?.escrow.milestones;
+    return initial && initial.length > 0
+      ? initial.map((milestone) => ({
+          description: milestone.description,
+          amountUsdc: milestone.amountUsdc,
+        }))
+      : presetMilestones(ESCROW_PRESETS[0]);
+  });
   const corridor = corridorConfig(payoutCorridor);
 
-  const [escrow, setEscrow] = useState<EscrowView | null>(null);
+  const [escrow, setEscrow] = useState<EscrowView | null>(
+    initialEscrows[0]?.escrow ?? null,
+  );
   const [escrowError, setEscrowError] = useState<string | null>(null);
   const [escrowLoading, setEscrowLoading] = useState(false);
 
   const [releaseIndex, setReleaseIndex] = useState<number | null>(null);
-  const [released, setReleased] = useState<number[]>([]);
+  const [released, setReleased] = useState<number[]>(
+    initialEscrows[0]?.released ?? [],
+  );
   const [releaseNotice, setReleaseNotice] = useState<string | null>(null);
   const [releaseError, setReleaseError] = useState<string | null>(null);
   const [releaseLink, setReleaseLink] = useState<string | null>(null);
@@ -124,7 +153,7 @@ export function SenderConsole() {
   );
   const [custodyStatus, setCustodyStatus] = useState<string | null>(null);
 
-  const [receipt, setReceipt] = useState<ReceiptView | null>(null);
+  const [receipt, setReceipt] = useState<ReceiptView | null>(initialReceipt);
   const [receiptLoading, setReceiptLoading] = useState(false);
   const [receiptError, setReceiptError] = useState<string | null>(null);
 
@@ -133,24 +162,30 @@ export function SenderConsole() {
     [milestones],
   );
 
-  async function connectWallet(mode: "create" | "connect") {
-    setWalletError(null);
-    setWalletState("connecting");
+  async function handleSignOut() {
+    setSigningOut(true);
+    await signOut();
+    window.location.href = "/";
+  }
 
-    try {
-      const session =
-        mode === "create"
-          ? await (await import("@/lib/passkey-client")).createSmartAccountWallet()
-          : await (await import("@/lib/passkey-client")).connectSmartAccountWallet();
+  function clearTransientNotices() {
+    setReleaseNotice(null);
+    setReleaseError(null);
+    setReleaseLink(null);
+    setReleaseTxHash(null);
+    setReleaseExplorerUrl(null);
+    setFystackSettlementId(null);
+    setCustodyStatus(null);
+  }
 
-      setSender(session.contractId);
-      setWalletState("connected");
-    } catch (error) {
-      setWalletState("disconnected");
-      setWalletError(
-        error instanceof Error ? error.message : "Smart account connection failed.",
-      );
-    }
+  function openSavedEscrow(saved: SavedEscrow) {
+    setEscrow(saved.escrow);
+    setReleased(saved.released);
+    setEscrowError(null);
+    setReceipt(null);
+    setReceiptError(null);
+    clearTransientNotices();
+    void loadReceipt(saved.escrow.engagementId);
   }
 
   function applyPreset(preset: EscrowPreset) {
@@ -161,12 +196,8 @@ export function SenderConsole() {
     setReleased([]);
     setReceipt(null);
     setReleaseNotice(`Loaded the “${preset.label}” preset.`);
-    setReleaseError(null);
-    setReleaseLink(null);
-    setReleaseTxHash(null);
-    setReleaseExplorerUrl(null);
-    setFystackSettlementId(null);
-    setCustodyStatus(null);
+    setEscrowError(null);
+    clearTransientNotices();
   }
 
   function updateMilestone(index: number, patch: Partial<MilestoneInput>) {
@@ -178,11 +209,6 @@ export function SenderConsole() {
   }
 
   async function createEscrow() {
-    if (!sender) {
-      setEscrowError("Connect the sender wallet first.");
-      return;
-    }
-
     if (milestones.length === 0 || total <= 0) {
       setEscrowError("Add at least one milestone with a positive amount.");
       return;
@@ -190,14 +216,9 @@ export function SenderConsole() {
 
     setEscrowLoading(true);
     setEscrowError(null);
-    setReleaseNotice(null);
-    setReleaseError(null);
+    clearTransientNotices();
     setReceipt(null);
-    setReleaseLink(null);
-    setReleaseTxHash(null);
-    setReleaseExplorerUrl(null);
-    setFystackSettlementId(null);
-    setCustodyStatus(null);
+    setReleaseNotice(null);
 
     try {
       const response = await fetch("/api/remittance/create-escrow", {
@@ -207,12 +228,16 @@ export function SenderConsole() {
           engagementId: `tulay-${Date.now()}`,
           title,
           description,
-          senderContractId: sender,
           recipientAddress,
           corridor: payoutCorridor,
           milestones,
         }),
       });
+
+      if (response.status === 401) {
+        window.location.href = "/sign-in?next=/send";
+        return;
+      }
 
       const payload = (await response.json()) as {
         ok?: boolean;
@@ -226,6 +251,14 @@ export function SenderConsole() {
       }
 
       setEscrow(payload.escrow);
+      setReleased([]);
+      const created = payload.escrow;
+      setSavedEscrows((current) => [
+        { escrow: created, released: [] },
+        ...current.filter(
+          (item) => item.escrow.engagementId !== created.engagementId,
+        ),
+      ].slice(0, 10));
     } catch (error) {
       setEscrowError(
         error instanceof Error ? error.message : "Escrow creation failed.",
@@ -260,6 +293,11 @@ export function SenderConsole() {
         }),
       });
 
+      if (response.status === 401) {
+        window.location.href = "/sign-in?next=/send";
+        return;
+      }
+
       const payload = (await response.json()) as {
         ok?: boolean;
         error?: string;
@@ -286,6 +324,14 @@ export function SenderConsole() {
 
       setReleased((current) =>
         current.includes(index) ? current : [...current, index],
+      );
+      setSavedEscrows((current) =>
+        current.map((item) =>
+          item.escrow.engagementId === escrow.engagementId &&
+          !item.released.includes(index)
+            ? { ...item, released: [...item.released, index] }
+            : item,
+        ),
       );
       setReleaseLink(
         `/cashout?escrowId=${encodeURIComponent(escrow.engagementId)}&milestone=${index}`,
@@ -315,6 +361,12 @@ export function SenderConsole() {
       const response = await fetch(
         `/api/remittance/receipt?escrowId=${encodeURIComponent(escrowId)}`,
       );
+      if (response.status === 401) {
+        window.location.href = `/sign-in?next=${encodeURIComponent(
+          window.location.pathname + window.location.search,
+        )}`;
+        return;
+      }
       const payload = (await response.json()) as {
         ok?: boolean;
         receipt?: ReceiptView;
@@ -363,14 +415,14 @@ export function SenderConsole() {
         className="mt-9"
         steps={[
           {
-            label: "Wallet",
-            detail: "Smart account C...",
-            status: sender ? "done" : "current",
+            label: "Account",
+            detail: "Passkey session",
+            status: "done",
           },
           {
             label: "Milestones",
             detail: "Tranches and recipient",
-            status: escrow ? "done" : sender ? "current" : "todo",
+            status: escrow ? "done" : "current",
           },
           {
             label: "Escrow",
@@ -391,16 +443,19 @@ export function SenderConsole() {
             <div className="grid gap-5 lg:grid-cols-[1fr_1.1fr] lg:items-center">
               <div>
                 <h2 className="font-serif text-xl sm:text-2xl">
-                  Passkey smart account, no seed phrase
+                  Passkey smart account connected
                 </h2>
                 <p className="mt-2 max-w-[65ch] text-sm leading-6 text-muted-foreground">
-                  Create a smart account or reconnect an existing one. Your
-                  passkey stays in this browser.
+                  You are signed in as{" "}
+                  <span className="font-medium text-foreground">
+                    {user.displayName}
+                  </span>
+                  . Your passkey session authorizes this console; the passkey
+                  itself stays on your device.
                 </p>
               </div>
 
               <div className="rounded-2xl bg-background/60 p-4">
-              {walletState === "connected" ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="text-xs uppercase tracking-[0.12em] text-muted-foreground">
@@ -410,56 +465,48 @@ export function SenderConsole() {
                       {shortAddress(sender, 8)}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      C... contract account · Smart Account Kit
+                      {user.displayName} · C... contract account
                     </p>
                   </div>
-                  <Badge tone="success">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    Connected
-                  </Badge>
-                </div>
-              ) : (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-medium text-foreground">
-                      No wallet connected
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Create a new smart account or reconnect an existing one.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone="success">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Signed in
+                    </Badge>
                     <Button
                       size="sm"
                       variant="secondary"
-                      onClick={() => connectWallet("connect")}
-                      disabled={walletState === "connecting"}
+                      onClick={handleSignOut}
+                      disabled={signingOut}
                     >
-                      {walletState === "connecting" ? <Spinner /> : null}
-                      Reconnect
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => connectWallet("create")}
-                      disabled={walletState === "connecting"}
-                    >
-                      <Fingerprint className="h-4 w-4" aria-hidden="true" />
-                      Create smart account
+                      {signingOut ? "Signing out…" : "Sign out"}
                     </Button>
                   </div>
                 </div>
-              )}
               </div>
             </div>
 
-            {walletError ? (
-              <p
-                role="alert"
-                className="mt-3 flex items-start gap-2 text-xs leading-5 text-danger"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                {walletError}
-              </p>
+            {savedEscrows.length > 0 ? (
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                  Saved escrows
+                </span>
+                {savedEscrows.slice(0, 5).map((saved) => (
+                  <Button
+                    key={saved.escrow.engagementId}
+                    type="button"
+                    size="sm"
+                    variant={
+                      escrow?.engagementId === saved.escrow.engagementId
+                        ? "primary"
+                        : "secondary"
+                    }
+                    onClick={() => openSavedEscrow(saved)}
+                  >
+                    {saved.escrow.title}
+                  </Button>
+                ))}
+              </div>
             ) : null}
           </Card>
 
@@ -642,7 +689,7 @@ export function SenderConsole() {
               className="mt-6 w-full"
               size="lg"
               onClick={createEscrow}
-              disabled={escrowLoading || !sender}
+              disabled={escrowLoading}
               aria-busy={escrowLoading}
             >
               {escrowLoading ? <Spinner /> : <LockKeyhole className="h-4 w-4" aria-hidden="true" />}
@@ -668,7 +715,7 @@ export function SenderConsole() {
               <p className="mt-2 max-w-[62ch] text-sm leading-6 text-muted-foreground">
                 {escrow
                   ? "Every milestone stays in the escrow contract until you release it."
-                  : "Connect the wallet, set the tranches, then lock the total. This panel will show the live escrow state."}
+                  : "Pick a saved escrow or fill in the form on the left, then lock the total. This panel will show the live escrow state."}
               </p>
             </div>
 
@@ -842,9 +889,9 @@ export function SenderConsole() {
                   The escrow will appear here
                 </p>
                 <p className="mx-auto mt-1 max-w-[52ch] text-xs leading-5 text-muted-foreground">
-                  Connect the wallet, define the tranches, then lock the total.
-                  The platform G... relayer submits the Trustless Work escrow and
-                  TulayBridge receipt.
+                  Define the tranches, then lock the total. The platform G...
+                  relayer submits the Trustless Work escrow and TulayBridge
+                  receipt on behalf of your signed-in account.
                 </p>
               </div>
             )}
