@@ -38,8 +38,10 @@ apps/web/.data
 *.pem
 .neon
 
-# Misc
-.impeccable
-.opencode
-.PRODUCT.md
-.AGENTS.md
+# Impeccable
+*.impeccable
+*.claude
+*.opencode
+*.pi
+/PRODUCT.md
+/DESIGN.md
