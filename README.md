@@ -142,7 +142,7 @@ flowchart LR
 
 > **Durable stage store:** the tranche store persists to **Neon Postgres** through Drizzle ORM. The app uses the pooled `DATABASE_URL` for queries and the direct `DATABASE_URL_UNPOOLED` connection for migrations (`npm run db:migrate`). A cash-out reserves the tranche with a conditional SQL `UPDATE` before any order is placed, and the reservation is cleared on failure (or reclaimed after its TTL), so concurrent or multi-instance requests cannot double-settle. The on-chain receipt itself is permanent.
 >
-> **Passkey auth:** `/sign-up` registers a WebAuthn passkey and deploys a Stellar `C...` smart account; `/sign-in` verifies a server-issued assertion challenge. The server verifies the registration response, confirms the deployment transaction on testnet (WASM hash + constructor signer), stores only public credential material and hashed sessions in Neon, and guards `/send`, `/cashout`, and the remittance APIs with an HTTP-only session cookie. Escrows, milestones, tranches, cash-outs and receipts are scoped to the signed-in owner. The browser calls same-origin `/api/relayer`, which forwards the signed deployment payload to the public relayer proxy.
+> **Passkey auth:** `/sign-up` registers a WebAuthn passkey and deploys a Stellar `C...` smart account; `/sign-in` verifies a server-issued assertion challenge. The server verifies the registration response, confirms the deployment transaction on testnet (WASM hash + constructor signer), stores only public credential material and hashed sessions in Neon, and guards `/send`, `/cashout`, and the remittance APIs with an HTTP-only session cookie. Escrows, milestones, tranches, cash-outs and receipts are scoped to the signed-in owner. Release and QR cash-out additionally require a fresh WebAuthn step-up assertion bound to the exact action parameters; the resulting single-use grant is stored hashed in Neon. The browser calls same-origin `/api/relayer`, which forwards the signed deployment payload to the public relayer proxy.
 
 ---
 
@@ -355,14 +355,19 @@ The live default presets total 15 USDC with a 5 USDC first tranche so one stage 
 5. Re-open the cash-out link to confirm the tranche is marked already cashed out, and keep a backup screen recording of the live run.
 6. Run `npm run check:db`, `npm run check:auth`, and `npm run check:ui` (needs a running server, Chromium/Chrome, and virtual authenticator support). To clear old records before a fresh rehearsal, truncate the app tables against the direct connection (respecting foreign keys), or delete the test users.
 
+- **Fresh WebAuthn step-up.** Clicking Release or Place order prompts the signed-in user's passkey for a server-issued challenge bound to the exact action details. The single-use, hashed grant is consumed atomically before Trustless Work or Gaian is called, so a stolen session cookie alone cannot move funds.
+
+The live Trustless Work rehearsal (`SMOKE_LIVE=1 npm run rehearsal:live`) was run through the authenticated UI on Stellar testnet: 5 USDC single-milestone escrow created, milestone released with the step-up passkey prompt, `MPC_VERIFIED` custody, on-chain `TulayBridge` receipt, DB persistence verified across reload and sign-out/sign-in. The on-chain test escrow remains on testnet; test DB rows were cleaned up.
+
 ### 3. Live checks
 
 ```bash
 cd apps/web
 npm run check:env            # validate required live testnet + Neon env vars
 npm run check:db               # exercise the Postgres tranche store end to end
-npm run check:auth             # challenge replay/expiry, COSE keys, hashed sessions
+npm run check:auth             # challenge replay/expiry, COSE keys, hashed sessions, step-up grants
 npm run check:ui               # passkey sign-up/sign-in + ownership smoke test (needs server + Chrome)
+SMOKE_LIVE=1 npm run rehearsal:live  # live testnet rehearsal: 5 USDC escrow create + release via UI (spends testnet USDC)
 npm run check:trustless        # Trustless Work V2 key
 npm run check:escrow           # deploy a live escrow
 npm run check:fund-release     # fund + release a milestone (spends USDC)
@@ -521,7 +526,7 @@ There is no demo mode, demo wallet, simulated Face ID, or deterministic fixture 
 
 - The platform secret is **server-side only**. In production, replace the hot key with a relayer or HSM-backed signer.
 - Auth is passkey-first: `users`, `webauthn_credentials` (COSE + 65-byte P-256 public keys; never private keys), `auth_challenges` (SHA-256 hashes, 5-minute TTL, single-use, type-bound), `sessions` (SHA-256 token hashes, HTTP-only SameSite=Lax cookie, Secure on HTTPS) and DB-backed auth rate limits live in Neon. `/send`, `/cashout` and the remittance APIs require a session; escrow reads/writes, releases, cash-outs and receipts check owner scope and return 404 for other users' records. `/api/remittance/health` remains an unauthenticated liveness probe that exposes only configured/unconfigured status.
-- The session authorizes API actions, while the platform `G...` relayer still signs Trustless Work releases and TulayBridge receipts. Before real funds, add a fresh WebAuthn step-up assertion on release/cash-out and remove the shared platform hot key; passkey recovery is not implemented yet (passkey-only on testnet).
+- The session authorizes reads, while releases and QR cash-outs require a fresh WebAuthn step-up assertion (`/api/auth/step-up/start` + `finish`) bound to the escrow, milestone, amount, QR payload and corridor. Step-up grants are single-use, hashed, expire after two minutes, and are consumed atomically before the external call; a stolen session cookie alone cannot release or cash out. The platform `G...` relayer still signs/submits Trustless Work releases and TulayBridge receipts; before real funds, move that hot key to a KMS/HSM relayer or an on-chain escrow that accepts smart-account (`C...`) authorization, and add passkey recovery (backup passkey + guardian/time-locked recovery). Passkey-only on testnet for now.
 - The tranche store lives in Neon Postgres (Drizzle ORM, `pg` pool over the pooled connection). Idempotent release writes (`ON CONFLICT` upsert), DB-backed operation locks, and a conditional-UPDATE cash-out reservation with stale-reservation recovery prevent double settlement across concurrent requests and instances.
 - A Gaian timeout or failure returns an error and never a placeholder payout. If a live request fails after submission, check the Gaian dashboard/order ID before retrying; the tranche cap is enforced immediately after the quote and before any order or Stellar payment is signed.
 - The Fystack check verifies treasury liquidity; it does not create a withdrawal. A production payout rail would add an explicit withdrawal policy.

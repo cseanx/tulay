@@ -82,7 +82,7 @@ const GATES = [
   {
     title: "Passkey auth + owner scope",
     detail:
-      "Sign-up verifies the WebAuthn registration and the smart-account deployment transaction on testnet. Sign-in verifies single-use server challenges. Sessions are HTTP-only, and escrow, release, cash-out and receipt reads are scoped to the signed-in owner.",
+      "Sign-up verifies the WebAuthn registration and the smart-account deployment transaction on testnet. Sign-in verifies single-use server challenges. Sessions are HTTP-only; release and cash-out require a fresh step-up passkey assertion bound to the action parameters; escrow, release, cash-out and receipt reads are scoped to the signed-in owner.",
     tone: "success" as const,
     label: "Done",
   },

@@ -15,6 +15,7 @@
     "check:db": "node --conditions=react-server --import tsx --env-file=.env.local scripts/check-db.ts",
     "check:auth": "node --conditions=react-server --import tsx --env-file=.env.local scripts/check-auth.ts",
     "check:ui": "node --env-file=.env.local scripts/smoke-auth.mjs",
+    "rehearsal:live": "node --env-file=.env.local scripts/live-trustless-rehearsal.mjs",
     "bootstrap:gaian": "node --env-file=.env.local scripts/gaian-bootstrap.mjs",
     "probe:fystack": "node --env-file=.env.local scripts/fystack-probe.mjs",
     "fystack:add-usdc": "node --env-file=.env.local scripts/fystack-add-usdc.mjs",
