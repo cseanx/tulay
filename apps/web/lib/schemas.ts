@@ -54,12 +54,25 @@ export const settleQrSchema = z
     path: ["amountLocal"],
   });
 
-export const releaseSchema = z.object({
+const releaseSelectionFields = {
   contractId: stellarAddress,
   escrowId: z.string().min(3).max(200).optional(),
   milestoneIndex: z.number().int().min(0).max(49),
+};
+
+export const releaseStepUpStartSchema = z.object(releaseSelectionFields);
+
+const stepUpTokenSchema = z.string().min(20).max(500);
+
+export const releaseSchema = z.object({
+  ...releaseSelectionFields,
   amountUsdc: z.number().positive().max(10_000).optional(),
   releaseSigner: stellarAddress.optional(),
+  stepUpToken: stepUpTokenSchema,
+});
+
+export const settleQrRequestSchema = settleQrSchema.extend({
+  stepUpToken: stepUpTokenSchema,
 });
 
 export const probeFystackSchema = z.object({

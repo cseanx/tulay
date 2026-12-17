@@ -216,3 +216,24 @@ export const operationLocks = pgTable("operation_locks", {
   expiresAt: timestampColumn("expires_at").notNull(),
   createdAt: timestampColumn("created_at").notNull().defaultNow(),
 });
+
+export const stepUpGrants = pgTable(
+  "step_up_grants",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    action: text("action").notNull(),
+    paramsHash: text("params_hash").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestampColumn("expires_at").notNull(),
+    consumedAt: timestampColumn("consumed_at"),
+    createdAt: timestampColumn("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("step_up_grants_token_hash_idx").on(table.tokenHash),
+    index("step_up_grants_user_idx").on(table.userId),
+    index("step_up_grants_expires_idx").on(table.expiresAt),
+  ],
+);

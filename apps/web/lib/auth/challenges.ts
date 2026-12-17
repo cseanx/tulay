@@ -6,7 +6,7 @@ import { getDb } from "../db";
 import { authChallenges } from "../db/schema";
 import { hashChallenge, hashesMatch } from "./crypto";
 
-export type AuthChallengeType = "registration" | "authentication";
+export type AuthChallengeType = "registration" | "authentication" | "step_up";
 export type AuthChallengePayload = Record<string, unknown>;
 
 export const AUTH_CHALLENGE_TTL_MS = 5 * 60 * 1000;

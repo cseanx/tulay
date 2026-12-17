@@ -8,7 +8,12 @@ import {
 import { getOwnedEscrow } from "@/lib/escrow-store";
 import { settleQr, toPayoutView } from "@/lib/gaian";
 import { buildUnifiedReceipt } from "@/lib/receipts";
-import { settleQrSchema } from "@/lib/schemas";
+import { settleQrRequestSchema } from "@/lib/schemas";
+import {
+  consumeStepUpGrant,
+  stepUpCashoutParams,
+  stepUpParamsHash,
+} from "@/lib/auth/step-up";
 import {
   clearTrancheCashoutPending,
   getReleasedTranche,
@@ -25,7 +30,7 @@ export async function POST(request: NextRequest) {
   if (!user) return unauthorizedResponse();
 
   const body = await request.json().catch(() => null);
-  const parsed = settleQrSchema.safeParse(body);
+  const parsed = settleQrRequestSchema.safeParse(body);
 
   if (!parsed.success) {
     return NextResponse.json(
@@ -41,9 +46,27 @@ export async function POST(request: NextRequest) {
 
   const { qrString, country, escrowId, milestoneIndex } = parsed.data;
   const amountLocal = parsed.data.amountLocal ?? parsed.data.amountPhp ?? 0;
+  const stepUpToken = parsed.data.stepUpToken;
+  const userId = user.id;
   const hasTrancheLink = Boolean(escrowId) && milestoneIndex !== undefined;
   let tranche: ReleasedTranche | null = null;
   let reservationHeld = false;
+
+  async function consumeCashoutStepUp(): Promise<void> {
+    const params = stepUpCashoutParams({
+      qrString,
+      amountLocal,
+      country,
+      escrowId: hasTrancheLink ? escrowId! : null,
+      milestoneIndex: hasTrancheLink ? milestoneIndex! : null,
+    });
+    await consumeStepUpGrant({
+      userId,
+      action: "cashout",
+      paramsHash: stepUpParamsHash(params),
+      token: stepUpToken,
+    });
+  }
 
   if (hasTrancheLink) {
     const owned = await getOwnedEscrow(user.id, { engagementId: escrowId! });
@@ -83,6 +106,12 @@ export async function POST(request: NextRequest) {
         },
         { status: 409 },
       );
+    }
+
+    try {
+      await consumeCashoutStepUp();
+    } catch (error) {
+      return handleRouteError(error);
     }
 
     const reservation = await reserveTrancheCashout(escrowId!, milestoneIndex!);
@@ -133,6 +162,10 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    if (!hasTrancheLink) {
+      await consumeCashoutStepUp();
+    }
+
     const maxSettlementUsdc =
       tranche && tranche.amountUsdc > 0
         ? tranche.amountUsdc * 1.02 + 0.25

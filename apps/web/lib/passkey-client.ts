@@ -14,6 +14,22 @@ export type AuthClientUser = {
   displayName: string;
 };
 
+export type StepUpActionRequest =
+  | {
+      action: "release";
+      contractId: string;
+      escrowId?: string;
+      milestoneIndex: number;
+    }
+  | {
+      action: "cashout";
+      qrString: string;
+      amountLocal: number;
+      country: string;
+      escrowId?: string;
+      milestoneIndex?: number;
+    };
+
 let cachedKit: SmartAccountKit | null = null;
 let pendingRegistrationOptions: PublicKeyCredentialCreationOptionsJSON | null =
   null;
@@ -235,6 +251,79 @@ export async function signInWithPasskey(): Promise<AuthClientUser> {
   }
 
   return finishPayload.user;
+}
+
+/**
+ * Prompts the signed-in user's passkey for a fresh assertion bound to one
+ * concrete release or cash-out action, and returns the single-use grant token
+ * that the action endpoint must verify.
+ */
+export async function confirmActionWithPasskey(
+  request: StepUpActionRequest,
+): Promise<string> {
+  if (!hasPasskeySupport()) {
+    throw new Error(
+      "This browser does not support passkeys. Use a recent Chrome, Safari, Edge or Firefox with a platform authenticator.",
+    );
+  }
+
+  const startResponse = await fetch("/api/auth/step-up/start", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
+  if (!startResponse.ok) {
+    throw new Error(
+      await readApiError(startResponse, "Could not start passkey confirmation."),
+    );
+  }
+
+  const startPayload = (await startResponse.json()) as {
+    challengeId?: string;
+    optionsJSON?: PublicKeyCredentialRequestOptionsJSON;
+  };
+  if (!startPayload.challengeId || !startPayload.optionsJSON) {
+    throw new Error("The server returned an incomplete confirmation challenge.");
+  }
+
+  const { startAuthentication } = await import("@simplewebauthn/browser");
+  let assertion: AuthenticationResponseJSON;
+  try {
+    assertion = await startAuthentication({
+      optionsJSON: startPayload.optionsJSON,
+    });
+  } catch (error) {
+    throw new Error(
+      error instanceof Error && error.message
+        ? error.message
+        : "Passkey confirmation was cancelled.",
+    );
+  }
+
+  const finishResponse = await fetch("/api/auth/step-up/finish", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      challengeId: startPayload.challengeId,
+      response: assertion,
+    }),
+  });
+
+  const finishPayload = (await finishResponse.json().catch(() => null)) as {
+    ok?: boolean;
+    stepUpToken?: string;
+    error?: string;
+    hint?: string;
+  } | null;
+
+  if (!finishResponse.ok || !finishPayload?.ok || !finishPayload.stepUpToken) {
+    throw new Error(
+      [finishPayload?.error, finishPayload?.hint].filter(Boolean).join(" — ") ||
+        "Passkey confirmation was not accepted.",
+    );
+  }
+
+  return finishPayload.stepUpToken;
 }
 
 export async function signOut(): Promise<void> {

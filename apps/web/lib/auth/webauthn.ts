@@ -44,11 +44,16 @@ export async function buildRegistrationOptions(input: {
 
 export async function buildAuthenticationOptions(input: {
   rpId: string;
+  allowCredentials?: Array<{
+    id: string;
+    transports?: AuthenticatorTransportFuture[];
+  }>;
 }): Promise<Awaited<ReturnType<typeof generateAuthenticationOptions>>> {
   return generateAuthenticationOptions({
     rpID: input.rpId,
     // Empty allowCredentials lets the browser offer discoverable passkeys.
-    allowCredentials: [],
+    // Step-up passes the signed-in user's credentials explicitly.
+    allowCredentials: input.allowCredentials ?? [],
     userVerification: "required",
     timeout: WEBAUTHN_TIMEOUT_MS,
   });

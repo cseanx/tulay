@@ -28,7 +28,7 @@ import {
   shortAddress,
   type CorridorCode,
 } from "@/lib/format";
-import { signOut } from "@/lib/passkey-client";
+import { confirmActionWithPasskey, signOut } from "@/lib/passkey-client";
 import type {
   EscrowView,
   MilestoneInput,
@@ -281,6 +281,13 @@ export function SenderConsole({
     setCustodyStatus(null);
 
     try {
+      const stepUpToken = await confirmActionWithPasskey({
+        action: "release",
+        contractId: escrow.contractId,
+        escrowId: escrow.engagementId,
+        milestoneIndex: index,
+      });
+
       const response = await fetch("/api/remittance/release", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -290,6 +297,7 @@ export function SenderConsole({
           milestoneIndex: index,
           amountUsdc: escrow.milestones[index]?.amountUsdc ?? 0,
           releaseSigner: escrow.approver,
+          stepUpToken,
         }),
       });
 

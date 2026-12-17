@@ -31,6 +31,7 @@ import {
   statusTone,
   type CorridorCode,
 } from "@/lib/format";
+import { confirmActionWithPasskey } from "@/lib/passkey-client";
 import type {
   PayoutView,
   QuoteView,
@@ -259,6 +260,15 @@ export function CashoutConsole() {
     setPayoutLoading(true);
 
     try {
+      const stepUpToken = await confirmActionWithPasskey({
+        action: "cashout",
+        qrString,
+        amountLocal,
+        country: corridor,
+        escrowId: linkedEscrowId ?? undefined,
+        milestoneIndex: linkedMilestone ?? undefined,
+      });
+
       const response = await fetch("/api/remittance/settle-qr", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -269,6 +279,7 @@ export function CashoutConsole() {
           escrowId: linkedEscrowId ?? undefined,
           milestoneIndex: linkedMilestone ?? undefined,
           waitForCompletion: true,
+          stepUpToken,
         }),
       });
       if (response.status === 401) {

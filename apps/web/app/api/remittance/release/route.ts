@@ -24,6 +24,11 @@ import {
 import { acquireOperationLock, releaseOperationLock } from "@/lib/operation-lock";
 import { releaseSchema } from "@/lib/schemas";
 import {
+  consumeStepUpGrant,
+  stepUpParamsHash,
+  stepUpReleaseParams,
+} from "@/lib/auth/step-up";
+import {
   fystackSettlementIdFor,
   getReleasedTranche,
   listReleasedTranches,
@@ -141,7 +146,7 @@ export async function POST(request: NextRequest) {
 
     const escrowId = owned.engagementId;
     const contractId = owned.contractId;
-    const fallbackAmount = parsed.data.amountUsdc ?? milestone.amountUsdc;
+    const fallbackAmount = milestone.amountUsdc;
 
     // Idempotent retry: never submit a second Trustless Work release for a
     // milestone that is already recorded in the durable tranche store.
@@ -162,6 +167,19 @@ export async function POST(request: NextRequest) {
         tranche: existing,
       });
     }
+
+    const stepUpParams = stepUpReleaseParams({
+      engagementId: escrowId,
+      contractId,
+      milestoneIndex,
+      amountUsdc: milestone.amountUsdc,
+    });
+    await consumeStepUpGrant({
+      userId: user.id,
+      action: "release",
+      paramsHash: stepUpParamsHash(stepUpParams),
+      token: parsed.data.stepUpToken,
+    });
 
     const lockKey = `release:${escrowId}:${milestoneIndex}`;
     const lockToken = await acquireOperationLock(lockKey);

@@ -11,12 +11,23 @@ import {
 } from "../lib/auth/challenges";
 import { hashSessionToken, sha256Hex } from "../lib/auth/crypto";
 import {
+  createStepUpGrant,
+  consumeStepUpGrant,
+  stepUpParamsHash,
+  stepUpReleaseParams,
+} from "../lib/auth/step-up";
+import {
   createSession,
   revokeSessionByToken,
 } from "../lib/auth/session";
 import { coseToUncompressedP256 } from "../lib/auth/webauthn";
 import { closeDb, getDb } from "../lib/db";
-import { authChallenges, sessions, users } from "../lib/db/schema";
+import {
+  authChallenges,
+  sessions,
+  stepUpGrants,
+  users,
+} from "../lib/db/schema";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(`Assertion failed: ${message}`);
@@ -26,6 +37,16 @@ function assertBytesEqual(actual: Uint8Array, expected: Uint8Array, message: str
   if (Buffer.compare(Buffer.from(actual), Buffer.from(expected)) !== 0) {
     throw new Error(`Assertion failed: ${message}`);
   }
+}
+
+async function assertRejects(action: () => Promise<unknown>, message: string) {
+  let rejected = false;
+  try {
+    await action();
+  } catch {
+    rejected = true;
+  }
+  if (!rejected) throw new Error(`Assertion failed: ${message}`);
 }
 
 function buildCoseP256Key(x: Uint8Array, y: Uint8Array): Uint8Array {
@@ -155,6 +176,96 @@ async function main() {
       .where(eq(sessions.id, stored[0].id));
     assert(afterRevoke.length === 0, "session revoked on logout");
     console.log("  ok  hashed session storage + revocation");
+
+    const releaseParams = stepUpReleaseParams({
+      engagementId: `auth-check-${Date.now()}`,
+      contractId: "C-AUTH-CHECK-CONTRACT",
+      milestoneIndex: 0,
+      amountUsdc: 5,
+    });
+    const paramsHash = stepUpParamsHash(releaseParams);
+    const grant = await createStepUpGrant({
+      userId: user.id,
+      action: "release",
+      paramsHash,
+    });
+    const storedGrants = await db
+      .select()
+      .from(stepUpGrants)
+      .where(eq(stepUpGrants.userId, user.id));
+    assert(
+      storedGrants.some(
+        (row) => row.tokenHash === sha256Hex(grant.token) && row.tokenHash !== grant.token,
+      ),
+      "step-up token is stored hashed",
+    );
+    await assertRejects(
+      () =>
+        consumeStepUpGrant({
+          userId: user.id,
+          action: "release",
+          paramsHash: stepUpParamsHash({ ...releaseParams, amountUsdc: 6 }),
+          token: grant.token,
+        }),
+      "step-up grant rejects parameter tampering",
+    );
+    await assertRejects(
+      () =>
+        consumeStepUpGrant({
+          userId: user.id,
+          action: "cashout",
+          paramsHash,
+          token: grant.token,
+        }),
+      "step-up grant rejects wrong action",
+    );
+    await assertRejects(
+      () =>
+        consumeStepUpGrant({
+          userId: "00000000-0000-0000-0000-000000000000",
+          action: "release",
+          paramsHash,
+          token: grant.token,
+        }),
+      "step-up grant rejects wrong user",
+    );
+    await consumeStepUpGrant({
+      userId: user.id,
+      action: "release",
+      paramsHash,
+      token: grant.token,
+    });
+    await assertRejects(
+      () =>
+        consumeStepUpGrant({
+          userId: user.id,
+          action: "release",
+          paramsHash,
+          token: grant.token,
+        }),
+      "step-up grant is single-use",
+    );
+
+    const expiredGrant = await createStepUpGrant({
+      userId: user.id,
+      action: "cashout",
+      paramsHash,
+    });
+    await db
+      .update(stepUpGrants)
+      .set({ expiresAt: new Date(Date.now() - 60_000) })
+      .where(eq(stepUpGrants.userId, user.id));
+    await assertRejects(
+      () =>
+        consumeStepUpGrant({
+          userId: user.id,
+          action: "cashout",
+          paramsHash,
+          token: expiredGrant.token,
+        }),
+      "step-up grant rejects expired token",
+    );
+    console.log("  ok  step-up grant binding, single-use, and expiry");
 
     await cleanup();
     console.log("Auth foundation check passed.");

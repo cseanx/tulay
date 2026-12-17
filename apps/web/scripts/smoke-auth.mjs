@@ -174,6 +174,7 @@ try {
             country: "PH",
             escrowId: otherEscrowId,
             milestoneIndex: 0,
+            stepUpToken: "smoke-test-step-up-token-not-real",
           }),
         });
         const settleOwnSettled = await fetch("/api/remittance/settle-qr", {
@@ -185,6 +186,7 @@ try {
             country: "PH",
             escrowId: ownEscrowId,
             milestoneIndex: 0,
+            stepUpToken: "smoke-test-step-up-token-not-real",
           }),
         });
         return {
