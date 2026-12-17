@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { toAppError } from "@/lib/errors";
+import {
+  handleRouteError,
+  requireApiUser,
+  unauthorizedResponse,
+} from "@/lib/auth/http";
+import { getOwnedEscrow } from "@/lib/escrow-store";
 import { corridorFromCountry } from "@/lib/format";
 import {
   latestTrancheForEscrow,
@@ -12,6 +17,9 @@ import { stellarExpertTxUrl } from "@/lib/stellar";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
+  const user = await requireApiUser();
+  if (!user) return unauthorizedResponse();
+
   const escrowId = request.nextUrl.searchParams.get("escrowId");
   const country = corridorFromCountry(
     request.nextUrl.searchParams.get("country"),
@@ -46,8 +54,20 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    const owned = await getOwnedEscrow(user.id, { engagementId: escrowId });
+    if (!owned) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "That escrow was not found for your account.",
+          code: "ESCROW_NOT_FOUND",
+        },
+        { status: 404 },
+      );
+    }
+
     const receipt = await loadReceiptForEscrow({
-      escrowId,
+      escrowId: owned.engagementId,
       corridor: country,
     });
 
@@ -65,8 +85,8 @@ export async function GET(request: NextRequest) {
 
     const tranche =
       milestoneIndex !== undefined
-        ? await getReleasedTranche(escrowId, milestoneIndex)
-        : await latestTrancheForEscrow(escrowId);
+        ? await getReleasedTranche(owned.engagementId, milestoneIndex)
+        : await latestTrancheForEscrow(owned.engagementId);
 
     const explorerUrl =
       receipt.explorerUrl ??
@@ -92,15 +112,6 @@ export async function GET(request: NextRequest) {
       oracleSource: "Reflector SEP-40",
     });
   } catch (error) {
-    const appError = toAppError(error);
-    return NextResponse.json(
-      {
-        ok: false,
-        error: appError.message,
-        code: appError.code,
-        hint: appError.hint,
-      },
-      { status: appError.status },
-    );
+    return handleRouteError(error);
   }
 }

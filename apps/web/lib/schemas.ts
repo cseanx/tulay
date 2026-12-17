@@ -17,7 +17,6 @@ export const createEscrowSchema = z.object({
   engagementId: z.string().min(3).max(80),
   title: z.string().min(3).max(120),
   description: z.string().max(500).optional(),
-  senderContractId: stellarAddress,
   recipientAddress: stellarAddress,
   corridor: corridorCodeSchema.default("PH"),
   milestones: z.array(milestoneSchema).min(1).max(5),
@@ -60,7 +59,7 @@ export const releaseSchema = z.object({
   escrowId: z.string().min(3).max(200).optional(),
   milestoneIndex: z.number().int().min(0).max(49),
   amountUsdc: z.number().positive().max(10_000).optional(),
-  releaseSigner: stellarAddress,
+  releaseSigner: stellarAddress.optional(),
 });
 
 export const probeFystackSchema = z.object({

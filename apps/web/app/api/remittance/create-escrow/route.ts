@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { handleRouteError, requireApiUser, unauthorizedResponse } from "@/lib/auth/http";
 import { assertLiveEscrowFunding } from "@/lib/balances";
 import { env } from "@/lib/env";
-import { AppError, toAppError } from "@/lib/errors";
+import { AppError } from "@/lib/errors";
 import { createEscrow, isTrustlessWorkConfigured } from "@/lib/escrow";
+import { createEscrowRecord } from "@/lib/escrow-store";
 import { corridorConfig } from "@/lib/format";
 import { createEscrowSchema } from "@/lib/schemas";
 import { recordEscrowReceipt } from "@/lib/stellar";
@@ -11,6 +13,9 @@ import { recordEscrowReceipt } from "@/lib/stellar";
 export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
+  const user = await requireApiUser();
+  if (!user) return unauthorizedResponse();
+
   const body = await request.json().catch(() => null);
   const parsed = createEscrowSchema.safeParse(body);
 
@@ -27,6 +32,7 @@ export async function POST(request: NextRequest) {
   }
 
   const corridor = parsed.data.corridor;
+  const sender = user.smartAccountId;
 
   try {
     if (!isTrustlessWorkConfigured() || !env.stellar.platformSecret) {
@@ -51,7 +57,31 @@ export async function POST(request: NextRequest) {
 
     const escrow = await createEscrow({
       ...parsed.data,
+      senderContractId: sender,
       corridor,
+    });
+
+    await createEscrowRecord({
+      userId: user.id,
+      engagementId: escrow.engagementId,
+      contractId: escrow.contractId,
+      title: escrow.title,
+      description: escrow.description,
+      corridor,
+      sender,
+      recipient: escrow.recipient,
+      approver: escrow.approver,
+      totalUsdc: escrow.totalUsdc,
+      status: escrow.status,
+      deployTxHash: escrow.deployTxHash,
+      fundTxHash: escrow.fundTxHash,
+      createdAt: escrow.createdAt,
+      milestones: escrow.milestones.map((milestone) => ({
+        index: milestone.index,
+        description: milestone.description,
+        amountUsdc: milestone.amountUsdc,
+        receiver: milestone.receiver,
+      })),
     });
 
     // Edge 1: every escrow gets a TulayBridge.lock_and_record receipt.
@@ -84,15 +114,6 @@ export async function POST(request: NextRequest) {
       });
     }
   } catch (error) {
-    const appError = toAppError(error);
-    return NextResponse.json(
-      {
-        ok: false,
-        error: appError.message,
-        code: appError.code,
-        hint: appError.hint,
-      },
-      { status: appError.status },
-    );
+    return handleRouteError(error);
   }
 }

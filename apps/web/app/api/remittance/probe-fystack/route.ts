@@ -1,13 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import {
+  handleRouteError,
+  requireApiUser,
+  unauthorizedResponse,
+} from "@/lib/auth/http";
 import { env } from "@/lib/env";
-import { AppError, toAppError } from "@/lib/errors";
+import { AppError } from "@/lib/errors";
 import { isFystackConfigured, probeStellarSupport } from "@/lib/fystack";
 import { probeFystackSchema } from "@/lib/schemas";
 
 export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
+  const user = await requireApiUser();
+  if (!user) return unauthorizedResponse();
+
   const body = await request.json().catch(() => ({}));
   const parsed = probeFystackSchema.safeParse(body);
 
@@ -41,15 +49,6 @@ export async function POST(request: NextRequest) {
       ...probe,
     });
   } catch (error) {
-    const appError = toAppError(error);
-    return NextResponse.json(
-      {
-        ok: false,
-        error: appError.message,
-        code: appError.code,
-        hint: appError.hint,
-      },
-      { status: appError.status },
-    );
+    return handleRouteError(error);
   }
 }

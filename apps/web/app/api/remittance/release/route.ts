@@ -1,13 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import {
+  handleRouteError,
+  requireApiUser,
+  unauthorizedResponse,
+} from "@/lib/auth/http";
 import { env } from "@/lib/env";
-import { toAppError } from "@/lib/errors";
+import { AppError } from "@/lib/errors";
 import {
   getEscrow,
   isTrustlessWorkConfigured,
   readEscrowMilestones,
   releaseMilestone,
 } from "@/lib/escrow";
+import {
+  getOwnedEscrow,
+  markMilestoneReleased,
+} from "@/lib/escrow-store";
 import {
   recordFystackSettlement,
   type FystackSettlementRecord,
@@ -40,6 +49,9 @@ async function resolveMilestoneAmount(
 }
 
 export async function GET(request: NextRequest) {
+  const user = await requireApiUser();
+  if (!user) return unauthorizedResponse();
+
   const escrowId = request.nextUrl.searchParams.get("escrowId");
 
   if (!escrowId || escrowId.length > 200) {
@@ -53,14 +65,33 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  return NextResponse.json({
-    ok: true,
-    escrowId,
-    tranches: await listReleasedTranches(escrowId),
-  });
+  try {
+    const owned = await getOwnedEscrow(user.id, { engagementId: escrowId });
+    if (!owned) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "That escrow was not found for your account.",
+          code: "ESCROW_NOT_FOUND",
+        },
+        { status: 404 },
+      );
+    }
+
+    return NextResponse.json({
+      ok: true,
+      escrowId: owned.engagementId,
+      tranches: await listReleasedTranches(owned.engagementId),
+    });
+  } catch (error) {
+    return handleRouteError(error);
+  }
 }
 
 export async function POST(request: NextRequest) {
+  const user = await requireApiUser();
+  if (!user) return unauthorizedResponse();
+
   const body = await request.json().catch(() => null);
   const parsed = releaseSchema.safeParse(body);
 
@@ -76,146 +107,173 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const escrowId = parsed.data.escrowId ?? parsed.data.contractId;
   const milestoneIndex = parsed.data.milestoneIndex;
-  const amountUsdc = parsed.data.amountUsdc ?? 0;
-
-  // Idempotent retry: never submit a second Trustless Work release for a
-  // milestone that is already recorded in the durable tranche store.
-  const existing = await getReleasedTranche(escrowId, milestoneIndex);
-  if (existing) {
-    return NextResponse.json({
-      ok: true,
-      released: true,
-      alreadyReleased: true,
-      txHash: existing.txHash ?? undefined,
-      explorerUrl: existing.explorerUrl,
-      escrowId,
-      milestoneIndex,
-      amountUsdc: existing.amountUsdc,
-      fystackSettlementId: existing.fystackSettlementId,
-      custodyStatus: existing.custodyStatus,
-      treasuryUsdc: existing.treasuryUsdc,
-      tranche: existing,
-    });
-  }
-
-  const lockKey = `release:${escrowId}:${milestoneIndex}`;
-  if (!acquireOperationLock(lockKey)) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: "A release for this milestone is already in progress.",
-        code: "RELEASE_IN_PROGRESS",
-        hint: "Wait for the current release request to finish, then refresh the tranche list.",
-      },
-      { status: 409 },
-    );
-  }
 
   try {
-    if (!isTrustlessWorkConfigured() || !env.stellar.platformSecret) {
+    const owned = await getOwnedEscrow(user.id, {
+      engagementId: parsed.data.escrowId ?? null,
+      contractId: parsed.data.contractId,
+    });
+    if (!owned) {
       return NextResponse.json(
         {
           ok: false,
-          error: "Trustless Work or the platform signer is not configured.",
-          code: "TRUSTLESS_WORK_NOT_CONFIGURED",
-          hint: "Set TRUSTLESS_WORK_API_KEY, STELLAR_PLATFORM_ADDRESS and STELLAR_PLATFORM_SECRET on the host.",
+          error: "That escrow was not found for your account.",
+          code: "ESCROW_NOT_FOUND",
         },
-        { status: 503 },
+        { status: 404 },
       );
     }
 
-    const release = await releaseMilestone({
-      contractId: parsed.data.contractId,
-      // Trustless Work V2 only accepts G... release signers. The platform G...
-      // relayer submits the release; the route is protected by the stage
-      // access gate.
-      releaseSigner: env.stellar.platformAddress,
-      milestoneIndexes: [milestoneIndex],
-    });
+    const milestone = owned.milestones.find(
+      (item) => item.index === milestoneIndex,
+    );
+    if (!milestone) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: `Milestone ${milestoneIndex} does not exist on this escrow.`,
+          code: "MILESTONE_NOT_FOUND",
+        },
+        { status: 404 },
+      );
+    }
 
-    if (!release.txHash) {
+    const escrowId = owned.engagementId;
+    const contractId = owned.contractId;
+    const fallbackAmount = parsed.data.amountUsdc ?? milestone.amountUsdc;
+
+    // Idempotent retry: never submit a second Trustless Work release for a
+    // milestone that is already recorded in the durable tranche store.
+    const existing = await getReleasedTranche(escrowId, milestoneIndex);
+    if (existing) {
       return NextResponse.json({
         ok: true,
-        requiresSignature: true,
-        unsignedXdr: release.unsignedXdr,
+        released: true,
+        alreadyReleased: true,
+        txHash: existing.txHash ?? undefined,
+        explorerUrl: existing.explorerUrl,
         escrowId,
         milestoneIndex,
-        amountUsdc,
-        fystackSettlementId: null,
-        custodyStatus: "AWAITING_SIGNATURE",
+        amountUsdc: existing.amountUsdc,
+        fystackSettlementId: existing.fystackSettlementId,
+        custodyStatus: existing.custodyStatus,
+        treasuryUsdc: existing.treasuryUsdc,
+        tranche: existing,
       });
     }
 
-    // Trust the escrow read-model over the caller's amount when available.
-    const releasedAmountUsdc = await resolveMilestoneAmount(
-      parsed.data.contractId,
-      milestoneIndex,
-      amountUsdc,
-    );
+    const lockKey = `release:${escrowId}:${milestoneIndex}`;
+    const lockToken = await acquireOperationLock(lockKey);
+    if (!lockToken) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "A release for this milestone is already in progress.",
+          code: "RELEASE_IN_PROGRESS",
+          hint: "Wait for the current release request to finish, then refresh the tranche list.",
+        },
+        { status: 409 },
+      );
+    }
 
-    // Edge 2: check Fystack MPC liquidity and persist an idempotent custody
-    // record for the released tranche. A custody check failure never unwinds
-    // an already-submitted Trustless Work release.
-    let custody: FystackSettlementRecord;
     try {
-      custody = await recordFystackSettlement({
+      if (!isTrustlessWorkConfigured() || !env.stellar.platformSecret) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "Trustless Work or the platform signer is not configured.",
+            code: "TRUSTLESS_WORK_NOT_CONFIGURED",
+            hint: "Set TRUSTLESS_WORK_API_KEY, STELLAR_PLATFORM_ADDRESS and STELLAR_PLATFORM_SECRET on the host.",
+          },
+          { status: 503 },
+        );
+      }
+
+      const release = await releaseMilestone({
+        contractId,
+        // Trustless Work V2 only accepts G... release signers. The platform G...
+        // relayer submits the release on behalf of the signed-in account owner.
+        releaseSigner: env.stellar.platformAddress,
+        milestoneIndexes: [milestoneIndex],
+      });
+
+      if (!release.txHash) {
+        return NextResponse.json({
+          ok: true,
+          requiresSignature: true,
+          unsignedXdr: release.unsignedXdr,
+          escrowId,
+          milestoneIndex,
+          amountUsdc: fallbackAmount,
+          fystackSettlementId: null,
+          custodyStatus: "AWAITING_SIGNATURE",
+        });
+      }
+
+      // Trust the escrow read-model over the caller's amount when available.
+      const releasedAmountUsdc = await resolveMilestoneAmount(
+        contractId,
+        milestoneIndex,
+        fallbackAmount,
+      );
+
+      // Edge 2: check Fystack MPC liquidity and persist an idempotent custody
+      // record for the released tranche. A custody check failure never unwinds
+      // an already-submitted Trustless Work release.
+      let custody: FystackSettlementRecord;
+      try {
+        custody = await recordFystackSettlement({
+          escrowId,
+          milestoneIndex,
+          amountUsdc: releasedAmountUsdc,
+        });
+      } catch (custodyError) {
+        custody = {
+          fystackSettlementId: fystackSettlementIdFor(escrowId, milestoneIndex),
+          custodyStatus: "FYSTACK_CHECK_FAILED",
+          treasuryUsdc: null,
+          walletId: env.fystack.walletId || null,
+          walletAddress: null,
+          checkedAt: new Date().toISOString(),
+        };
+        console.error("Fystack custody check failed:", custodyError);
+      }
+
+      const explorerUrl = stellarExpertTxUrl(release.txHash);
+      const tranche = await recordReleasedTranche({
+        escrowId,
+        contractId,
+        milestoneIndex,
+        amountUsdc: releasedAmountUsdc,
+        releasedAt: new Date().toISOString(),
+        txHash: release.txHash,
+        explorerUrl,
+        fystackSettlementId: custody.fystackSettlementId,
+        custodyStatus: custody.custodyStatus,
+        treasuryUsdc: custody.treasuryUsdc,
+      });
+
+      await markMilestoneReleased(owned.id, milestoneIndex);
+
+      return NextResponse.json({
+        ok: true,
+        released: true,
+        txHash: release.txHash,
+        explorerUrl,
         escrowId,
         milestoneIndex,
         amountUsdc: releasedAmountUsdc,
+        fystackSettlementId: custody.fystackSettlementId,
+        custodyStatus: custody.custodyStatus,
+        treasuryUsdc: custody.treasuryUsdc,
+        tranche,
       });
-    } catch (custodyError) {
-      custody = {
-        fystackSettlementId: fystackSettlementIdFor(escrowId, milestoneIndex),
-        custodyStatus: "FYSTACK_CHECK_FAILED",
-        treasuryUsdc: null,
-        walletId: env.fystack.walletId || null,
-        walletAddress: null,
-        checkedAt: new Date().toISOString(),
-      };
-      console.error("Fystack custody check failed:", custodyError);
+    } finally {
+      await releaseOperationLock(lockKey, lockToken);
     }
-
-    const explorerUrl = stellarExpertTxUrl(release.txHash);
-    const tranche = await recordReleasedTranche({
-      escrowId,
-      contractId: parsed.data.contractId,
-      milestoneIndex,
-      amountUsdc: releasedAmountUsdc,
-      releasedAt: new Date().toISOString(),
-      txHash: release.txHash,
-      explorerUrl,
-      fystackSettlementId: custody.fystackSettlementId,
-      custodyStatus: custody.custodyStatus,
-      treasuryUsdc: custody.treasuryUsdc,
-    });
-
-    return NextResponse.json({
-      ok: true,
-      released: true,
-      txHash: release.txHash,
-      explorerUrl,
-      escrowId,
-      milestoneIndex,
-      amountUsdc: releasedAmountUsdc,
-      fystackSettlementId: custody.fystackSettlementId,
-      custodyStatus: custody.custodyStatus,
-      treasuryUsdc: custody.treasuryUsdc,
-      tranche,
-    });
   } catch (error) {
-    const appError = toAppError(error);
-    return NextResponse.json(
-      {
-        ok: false,
-        error: appError.message,
-        code: appError.code,
-        hint: appError.hint,
-      },
-      { status: appError.status },
-    );
-  } finally {
-    releaseOperationLock(lockKey);
+    if (error instanceof AppError) return handleRouteError(error);
+    return handleRouteError(error);
   }
 }

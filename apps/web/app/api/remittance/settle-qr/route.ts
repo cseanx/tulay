@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { toAppError } from "@/lib/errors";
+import {
+  handleRouteError,
+  requireApiUser,
+  unauthorizedResponse,
+} from "@/lib/auth/http";
+import { getOwnedEscrow } from "@/lib/escrow-store";
 import { settleQr, toPayoutView } from "@/lib/gaian";
 import { buildUnifiedReceipt } from "@/lib/receipts";
 import { settleQrSchema } from "@/lib/schemas";
@@ -8,6 +13,7 @@ import {
   clearTrancheCashoutPending,
   getReleasedTranche,
   markTrancheCashedOut,
+  recordCashout,
   reserveTrancheCashout,
 } from "@/lib/settlement-store";
 import type { ReleasedTranche, UnifiedReceipt } from "@/lib/types";
@@ -15,6 +21,9 @@ import type { ReleasedTranche, UnifiedReceipt } from "@/lib/types";
 export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
+  const user = await requireApiUser();
+  if (!user) return unauthorizedResponse();
+
   const body = await request.json().catch(() => null);
   const parsed = settleQrSchema.safeParse(body);
 
@@ -37,6 +46,19 @@ export async function POST(request: NextRequest) {
   let reservationHeld = false;
 
   if (hasTrancheLink) {
+    const owned = await getOwnedEscrow(user.id, { engagementId: escrowId! });
+    if (!owned) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "That released tranche was not found.",
+          code: "TRANCH_NOT_FOUND",
+          hint: "Release the milestone first, then open the cash-out link from the sender console.",
+        },
+        { status: 404 },
+      );
+    }
+
     const existing = await getReleasedTranche(escrowId!, milestoneIndex!);
 
     if (!existing) {
@@ -174,6 +196,22 @@ export async function POST(request: NextRequest) {
         settledAt: new Date().toISOString(),
       });
       reservationHeld = false;
+      try {
+        await recordCashout({
+          escrowId: escrowId!,
+          milestoneIndex: milestoneIndex!,
+          orderId: result.finalOrder.orderId,
+          quoteId: result.quote.quoteId,
+          localAmount: payout.localAmount,
+          localCurrency: payout.localCurrency,
+          fxRate: payout.fxRate,
+          settlementUsdc,
+          gaianTxHash: result.transactionHash ?? null,
+          status: payout.completed ? "completed" : payout.statusLabel,
+        });
+      } catch (cashoutError) {
+        console.error("Cash-out record insert failed after settlement:", cashoutError);
+      }
     }
 
     return NextResponse.json({
@@ -184,16 +222,7 @@ export async function POST(request: NextRequest) {
       transactionHash: result.transactionHash,
     });
   } catch (error) {
-    const appError = toAppError(error);
-    return NextResponse.json(
-      {
-        ok: false,
-        error: appError.message,
-        code: appError.code,
-        hint: appError.hint,
-      },
-      { status: appError.status },
-    );
+    return handleRouteError(error);
   } finally {
     await releaseReservation();
   }

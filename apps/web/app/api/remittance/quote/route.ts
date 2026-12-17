@@ -1,12 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import {
+  handleRouteError,
+  requireApiUser,
+  unauthorizedResponse,
+} from "@/lib/auth/http";
+import { AppError } from "@/lib/errors";
 import { isGaianRouteReady, quoteCashout, toQuoteView } from "@/lib/gaian";
-import { AppError, toAppError } from "@/lib/errors";
 import { quoteSchema } from "@/lib/schemas";
 
 export const maxDuration = 30;
 
 export async function POST(request: NextRequest) {
+  const user = await requireApiUser();
+  if (!user) return unauthorizedResponse();
+
   const body = await request.json().catch(() => null);
   const parsed = quoteSchema.safeParse(body);
 
@@ -41,15 +49,6 @@ export async function POST(request: NextRequest) {
       quote: toQuoteView(quote, country),
     });
   } catch (error) {
-    const appError = toAppError(error);
-    return NextResponse.json(
-      {
-        ok: false,
-        error: appError.message,
-        code: appError.code,
-        hint: appError.hint,
-      },
-      { status: appError.status },
-    );
+    return handleRouteError(error);
   }
 }
