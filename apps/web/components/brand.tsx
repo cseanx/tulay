@@ -29,13 +29,7 @@ export function BrandMark({ className }: { className?: string }) {
   );
 }
 
-export function Wordmark({
-  className,
-  compact = false,
-}: {
-  className?: string;
-  compact?: boolean;
-}) {
+export function Wordmark({ className }: { className?: string }) {
   return (
     <Link
       href="/"
@@ -43,15 +37,8 @@ export function Wordmark({
       aria-label="Tuláy home"
     >
       <BrandMark />
-      <span className="leading-none">
-        <span className="block font-serif text-2xl font-semibold tracking-tight text-foreground">
-          Tuláy
-        </span>
-        {!compact ? (
-          <span className="mt-1 block text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            by TOOL.AI
-          </span>
-        ) : null}
+      <span className="font-serif text-2xl font-semibold tracking-tight text-foreground">
+        Tuláy
       </span>
     </Link>
   );
