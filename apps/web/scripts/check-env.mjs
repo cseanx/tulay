@@ -90,6 +90,38 @@ requireAll("Smart Account Kit public config", [
   "NEXT_PUBLIC_SMART_ACCOUNT_RELAYER_URL",
 ]);
 
+// Passkey auth / WebAuthn domain pair (both empty is fine for localhost only)
+const authOrigin = read("AUTH_ORIGIN");
+const authRpId = read("NEXT_PUBLIC_SMART_ACCOUNT_RP_ID");
+if (!authOrigin && !authRpId) {
+  pass("Passkey auth domain (localhost defaults)");
+} else if (!authOrigin || !authRpId) {
+  fail(
+    "Passkey auth domain",
+    "Set both AUTH_ORIGIN and NEXT_PUBLIC_SMART_ACCOUNT_RP_ID for a deployed host.",
+  );
+} else {
+  try {
+    const originUrl = new URL(authOrigin);
+    const isLocalhost = originUrl.hostname === "localhost";
+    if (!isLocalhost && originUrl.protocol !== "https:") {
+      fail("Passkey auth domain", "AUTH_ORIGIN must use https:// outside localhost.");
+    } else if (
+      originUrl.hostname !== authRpId &&
+      !originUrl.hostname.endsWith(`.${authRpId}`)
+    ) {
+      fail(
+        "Passkey auth domain",
+        "NEXT_PUBLIC_SMART_ACCOUNT_RP_ID must equal the AUTH_ORIGIN hostname or a registrable parent domain.",
+      );
+    } else {
+      pass("Passkey auth domain");
+    }
+  } catch {
+    fail("Passkey auth domain", "AUTH_ORIGIN is not a valid URL.");
+  }
+}
+
 // Removed demo flags should not linger
 if (read("TULAY_DEMO") || read("NEXT_PUBLIC_TULAY_DEMO")) {
   fail(

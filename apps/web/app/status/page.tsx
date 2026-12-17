@@ -46,7 +46,7 @@ const INTEGRATIONS = [
     name: "OpenZeppelin Smart Account Kit",
     state: integrationState.smartAccount,
     detail: "C... smart account · relayer proxy",
-    note: "The browser creates or connects the C... smart account with WebAuthn via the public relayer proxy. In this testnet build the platform G... relayer submits the escrow/release and signs the TulayBridge receipt.",
+    note: "Passkey sign-up registers the WebAuthn credential and verifies the deployed C... smart account on testnet; sign-in verifies a server-issued assertion challenge. The platform G... relayer submits the escrow/release and signs the TulayBridge receipt.",
   },
   {
     key: "reflector",
@@ -60,7 +60,7 @@ const INTEGRATIONS = [
     name: "Neon Postgres",
     state: integrationState.database,
     detail: "Durable store · Drizzle ORM + pg",
-    note: "Escrow receipts and released tranches persist through the pooled Neon connection; migrations run on the direct connection. /api/remittance/health pings the database on every request.",
+    note: "Escrow receipts, released tranches, passkey credentials, challenges, sessions and owner-scoped escrows persist through the pooled Neon connection; migrations run on the direct connection. /api/remittance/health pings the database on every request.",
   },
 ] as const;
 
@@ -76,6 +76,13 @@ const GATES = [
     title: "Live stage guardrails",
     detail:
       "Released tranches and escrow receipts persist to Neon Postgres, cash-out reserves the tranche with a conditional UPDATE before any order is placed, and a second settlement of the same tranche is rejected.",
+    tone: "success" as const,
+    label: "Done",
+  },
+  {
+    title: "Passkey auth + owner scope",
+    detail:
+      "Sign-up verifies the WebAuthn registration and the smart-account deployment transaction on testnet. Sign-in verifies single-use server challenges. Sessions are HTTP-only, and escrow, release, cash-out and receipt reads are scoped to the signed-in owner.",
     tone: "success" as const,
     label: "Done",
   },
