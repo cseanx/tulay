@@ -45,3 +45,6 @@ apps/web/.data
 *.pi
 /PRODUCT.md
 /DESIGN.md
+
+.vercel
+.env*
